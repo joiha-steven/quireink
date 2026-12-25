@@ -7,4 +7,8 @@
 // deleting alike, and listing skips it. Bun keeps those things outside the uploads directory and
 // needs no line — it draws the same one anyway, so an upload that works on one runtime works on
 // the other and a backup moving between them never carries a path the far side refuses.
-export const isReservedBlobPath = (pathname: string): boolean => /^private(?:\/|$)/.test(pathname.replace(/^\.?\/+/, ''))
+//
+// Case folded: `Private/x` is the same directory on a filesystem that does not tell the two apart.
+// A path that reaches it through `..` is the port's to resolve first (`resolveSafe` on Bun; R2 keys
+// are literal and the Cloudflare port refuses a dot segment outright).
+export const isReservedBlobPath = (pathname: string): boolean => /^private(?:\/|$)/i.test(pathname.replace(/^\.?\/+/, ''))

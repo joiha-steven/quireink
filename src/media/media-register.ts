@@ -7,7 +7,7 @@
 
 import type { MediaItem } from '@/types'
 import { describeUpload } from '@/media/alt-text'
-import { uploadFile, readBlob, collapseBlob } from '@/media/blob'
+import { uploadFile, readBlob, collapseBlob, isLibraryPath } from '@/media/blob'
 import { mimeOf } from '@/media/mime'
 import { imageSize, safeSize, makeThumb, RASTER } from '@/media/image'
 import { insertRows, rowToItem, type MediaRow } from '@/media/media'
@@ -25,7 +25,7 @@ export async function registerMediaBatch(
   const bytes = new Map<string, { buf: Buffer; contentType: string }>()
   for (const it of items) {
     const path = collapseBlob(it.url)
-    if (!/^media\//.test(path)) continue
+    if (!isLibraryPath(path, 'media')) continue
     const buf = await readBlob(path) // direct store read — see readOriginal
     const contentType = mimeOf(path)
     bytes.set(path, { buf, contentType })
