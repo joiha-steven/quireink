@@ -257,12 +257,14 @@ function head(t: AdminStrings, needs: WriteNeeds, anyQueued: boolean): string {
     ...(anyQueued ? [['scheduled', t.scheduled] as const] : []),
     ['published', t.scopePublished],
   ]
+  // A chip wraps WHOLE: three Russian chips are 276px in the 254px pane of a 320px phone, and the
+  // last label broke inside its own button, 48px tall (2026-12-25).
   const statusLine = `<div class="flex items-center justify-between gap-3 text-xs">`
-    + `<span class="flex gap-3">`
+    + `<span class="flex flex-wrap gap-x-3">`
     + states
       .map(([value, label]) =>
         `<button type="button" data-write-status="${escapeAttr(value)}" aria-pressed="false"`
-        + ` class="${SHEET_TOOL} inline-flex items-center gap-1.5">`
+        + ` class="${SHEET_TOOL} inline-flex items-center gap-1.5 whitespace-nowrap">`
         + statusLamp()
         + `<span>${escapeHtml(label)}</span></button>`).join('')
     + `</span>`

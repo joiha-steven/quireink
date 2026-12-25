@@ -1321,6 +1321,8 @@ const ru = {
   backupNone: 'Копий пока нет',
   backupLastRun: 'Последний запуск',
   backupNever: 'Никогда',
+  backupLastFailed: 'Последнее резервное копирование не удалось',
+  backupOverdue: 'Плановое резервное копирование просрочено: плановая копия не была создана вовремя',
   backupToastOk: 'Готово',
   backupToastFail: 'Что-то пошло не так',
   backupEncrypt: 'Шифровать каждый архив',

@@ -1321,6 +1321,8 @@ const fr = {
   backupNone: 'Aucune sauvegarde pour le moment',
   backupLastRun: 'Dernière exécution',
   backupNever: 'Jamais',
+  backupLastFailed: 'La dernière sauvegarde a échoué',
+  backupOverdue: 'La sauvegarde planifiée est en retard : aucune copie planifiée n’a été faite à temps',
   backupToastOk: 'Terminé',
   backupToastFail: 'Un problème est survenu',
   backupEncrypt: 'Chiffrer chaque archive',

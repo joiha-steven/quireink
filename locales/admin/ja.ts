@@ -1321,6 +1321,8 @@ const ja = {
   backupNone: 'バックアップはまだありません',
   backupLastRun: '最終実行',
   backupNever: 'なし',
+  backupLastFailed: '前回のバックアップに失敗しました',
+  backupOverdue: '定期バックアップが遅れています。予定どおりに定期コピーが作成されていません',
   backupToastOk: '完了',
   backupToastFail: '問題が発生しました',
   backupEncrypt: 'すべてのアーカイブを暗号化',

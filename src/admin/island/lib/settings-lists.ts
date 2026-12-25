@@ -191,6 +191,8 @@ async function take(screen: HTMLElement, key: HTMLButtonElement, w: ListWords): 
     say(w.backupDone ?? '')
   } catch {
     say(w.backupFailed ?? '', 'error')
+    // The card says why: the server remembers what the run met.
+    await fillBackups(screen).catch(() => {})
   } finally {
     key.disabled = false
     key.textContent = label
@@ -272,8 +274,24 @@ async function fillBackups(screen: HTMLElement): Promise<void> {
     last.textContent = label ? `${label}: ${value}` : value
   }
   // The lamp says whether there is one AT ALL, before the date is read.
-  show(card?.querySelector('[data-backup-lamp-some]') ?? null, data.lastRunAt != null)
-  show(card?.querySelector('[data-backup-lamp-none]') ?? null, data.lastRunAt == null)
+  // Three answers, one lamp lit: none anywhere; some, and the newest run failed or is overdue;
+  // some, and nothing to report.
+  const trouble = data.lastFailure != null || data.overdue
+  show(card?.querySelector('[data-backup-lamp-some]') ?? null, data.lastRunAt != null && !trouble)
+  show(card?.querySelector('[data-backup-lamp-none]') ?? null, data.lastRunAt == null && !trouble)
+  const failed = card?.querySelector<HTMLElement>('[data-backup-lamp-failed]') ?? null
+  show(failed, trouble)
+  const line = card?.querySelector<HTMLElement>('[data-backup-trouble]')
+  if (line) {
+    // The lamp is named for what is known: "failed" only when a failure is.
+    const name = (data.lastFailure ? line.dataset.wordFailed : line.dataset.wordOverdue) ?? ''
+    if (failed && name) { failed.title = name; failed.setAttribute('aria-label', name) }
+    // The failure first: it names a cause, and "overdue" is only what the cause leads to.
+    line.textContent = data.lastFailure
+      ? `${line.dataset.wordFailed ?? ''} (${backupRunWhen(data.lastFailure.at)}): ${data.lastFailure.message}`
+      : data.overdue ? (line.dataset.wordOverdue ?? '') : ''
+    show(line, trouble)
+  }
 }
 
 /**

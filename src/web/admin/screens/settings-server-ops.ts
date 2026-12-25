@@ -318,12 +318,20 @@ export function backupsCard(t: AdminStrings, s: SiteSettings): string {
     // amber "never" is news.
     + lamp({ state: 'none', title: t.backupLastRun, attrs: 'data-backup-lamp-some hidden' })
     + lamp({ state: 'attention', title: t.backupNever, attrs: 'data-backup-lamp-none' })
+    // The third answer (2026-12-25): there are copies, and the newest run did not add one.
+    + lamp({ state: 'attention', title: t.backupLastFailed, attrs: 'data-backup-lamp-failed hidden' })
     // The words travel WITH the line, because the island has to rebuild "Last run: <date>" and
     // the label half is translated. Reading it back off the element keeps every string on the
     // server, where the locales are.
     + `<span data-backup-last data-word-label="${escapeAttr(t.backupLastRun)}"`
     + ` data-word-never="${escapeAttr(t.backupNever)}">`
     + `${escapeHtml(t.backupLastRun)}: ${escapeHtml(t.backupNever)}</span></span></div>`
+    // What went wrong, under the line it qualifies. Not a live region: it is filled when the
+    // card loads, not in answer to a press, so it is read where it stands like the list below.
+    // `break-words` because the sentence ends in the server's own error, which can be a path.
+    + `<p hidden data-backup-trouble data-word-failed="${escapeAttr(t.backupLastFailed)}"`
+    + ` data-word-overdue="${escapeAttr(t.backupOverdue)}"`
+    + ` class="break-words text-xs text-[var(--ink-danger)]"></p>`
     // Both faces, in ONE box: the sentence and the list are mutually exclusive, and a stack
     // that hides one of a pair hands the other a margin it never had (trap 5).
     + `<div><p class="text-sm text-neutral-500 dark:text-neutral-400" data-backup-none>`

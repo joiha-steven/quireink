@@ -1321,6 +1321,8 @@ const vi = {
   backupNone: 'Chưa có bản sao lưu',
   backupLastRun: 'Lần chạy gần nhất',
   backupNever: 'Chưa bao giờ',
+  backupLastFailed: 'Lần sao lưu gần nhất thất bại',
+  backupOverdue: 'Sao lưu theo lịch đã quá hạn: chưa có bản sao theo lịch nào được tạo đúng hẹn',
   backupToastOk: 'Xong',
   backupToastFail: 'Đã xảy ra lỗi',
   backupEncrypt: 'Mã hoá mọi bản sao lưu',

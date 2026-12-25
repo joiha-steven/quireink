@@ -1321,6 +1321,8 @@ const it = {
   backupNone: 'Ancora nessun backup',
   backupLastRun: 'Ultima esecuzione',
   backupNever: 'Mai',
+  backupLastFailed: 'L’ultimo backup non è riuscito',
+  backupOverdue: 'Il backup pianificato è in ritardo: nessuna copia pianificata è stata fatta in tempo',
   backupToastOk: 'Fatto',
   backupToastFail: 'Qualcosa è andato storto',
   backupEncrypt: 'Cifra ogni archivio',

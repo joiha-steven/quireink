@@ -1321,6 +1321,8 @@ const de = {
   backupNone: 'Noch keine Backups',
   backupLastRun: 'Letzter Lauf',
   backupNever: 'Nie',
+  backupLastFailed: 'Die letzte Sicherung ist fehlgeschlagen',
+  backupOverdue: 'Die geplante Sicherung ist überfällig: Es wurde keine geplante Kopie rechtzeitig erstellt',
   backupToastOk: 'Fertig',
   backupToastFail: 'Etwas ist schiefgelaufen',
   backupEncrypt: 'Jedes Archiv verschlüsseln',

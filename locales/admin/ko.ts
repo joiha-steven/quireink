@@ -1321,6 +1321,8 @@ const ko = {
   backupNone: '아직 백업이 없습니다',
   backupLastRun: '마지막 실행',
   backupNever: '없음',
+  backupLastFailed: '마지막 백업에 실패했습니다',
+  backupOverdue: '예약 백업이 지연되고 있습니다. 예약된 사본이 제때 만들어지지 않았습니다',
   backupToastOk: '완료',
   backupToastFail: '문제가 발생했습니다',
   backupEncrypt: '모든 아카이브 암호화',

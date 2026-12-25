@@ -147,6 +147,12 @@ with the screens, the two actions and the writing beside it — so "make the tex
   ([`web/admin/overlays.ts`](../src/web/admin/overlays.ts)), because it is how you leave a screen
   that has gone wrong — and a screen that has gone wrong is now one whose island did not wire,
   which leaves the palette's own markup standing and reachable.
+- **Tab stays inside whatever says `aria-modal="true"`** (`island/lib/modal-tab.ts`, one listener
+  for every admin page): the palette, the confirm dialog, the shortcut sheet, the write drawers,
+  the time machine, an undocked sheet. It wraps at both ends and pulls focus in from the page
+  behind. A panel added later is held because of the attribute, not because of a call; a native
+  `<dialog>` opened with `showModal()` is the browser's own and is left alone. Measured
+  2026-12-25, thirty presses of Tab: the time machine let 29 out, now none.
 - **The rail carries a search control, and printing the chord on it is the point.** ⌘⇧K cannot
   be discovered; a palette you must already know about is a lock rather than a door. Clicking
   it opens the palette, and the control prints `printChord(PALETTE_CHORD, mac)` beside itself when it is pointed at or focused,

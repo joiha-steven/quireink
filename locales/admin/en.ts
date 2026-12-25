@@ -1321,6 +1321,8 @@ const en = {
   backupNone: 'No backups yet',
   backupLastRun: 'Last run',
   backupNever: 'Never',
+  backupLastFailed: 'The last backup failed',
+  backupOverdue: 'The scheduled backup is overdue: no scheduled copy was made on time',
   backupToastOk: 'Done',
   backupToastFail: 'Something went wrong',
   backupEncrypt: 'Encrypt every archive',

@@ -1321,6 +1321,8 @@ const es = {
   backupNone: 'Todavía no hay copias',
   backupLastRun: 'Última ejecución',
   backupNever: 'Nunca',
+  backupLastFailed: 'La última copia de seguridad falló',
+  backupOverdue: 'La copia programada está atrasada: no se ha hecho ninguna copia programada a tiempo',
   backupToastOk: 'Listo',
   backupToastFail: 'Algo salió mal',
   backupEncrypt: 'Cifrar cada archivo',

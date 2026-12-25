@@ -1322,6 +1322,8 @@ const pt = {
   backupNone: 'Ainda não há backups',
   backupLastRun: 'Última execução',
   backupNever: 'Nunca',
+  backupLastFailed: 'O último backup falhou',
+  backupOverdue: 'O backup agendado está atrasado: nenhuma cópia agendada foi feita a tempo',
   backupToastOk: 'Pronto',
   backupToastFail: 'Algo deu errado',
   backupEncrypt: 'Criptografar todos os arquivos',

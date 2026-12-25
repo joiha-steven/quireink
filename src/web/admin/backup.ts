@@ -14,7 +14,8 @@
 // is built the way it is, lives in `src/server/backup.ts`.
 
 import {
-  deleteSnapshot, encryptReady, isSnapshotName, lastRunAt, listSnapshots, runBackup, snapshotName,
+  backupOverdue, deleteSnapshot, encryptReady, isSnapshotName, lastBackupFailure, listSnapshots, runBackup,
+  snapshotName,
 } from '@/server/backup'
 import { archiveStream, withArchiveRetry } from '@/server/archive'
 import { openKept, stage } from '@/runtime/impl/archive'
@@ -102,7 +103,12 @@ export function backupRoutes() {
 
   router.get('/api/backup/list', async () => {
     // Annotated so the island's reader and this builder cannot drift; see `admin-shared/wire.ts`.
-    const payload: BackupListWire = { snapshots: await listSnapshots(), lastRunAt: await lastRunAt() }
+    const snapshots = await listSnapshots()
+    const payload: BackupListWire = {
+      snapshots, lastRunAt: snapshots[0]?.createdAt ?? null,
+      lastFailure: lastBackupFailure(),
+      overdue: backupOverdue((await getSettings()).backups, snapshots),
+    }
     return json(payload)
   })
 

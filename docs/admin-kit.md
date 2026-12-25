@@ -103,7 +103,9 @@ them 40px against the strip above it at 44, with no `aria-pressed` and no hover.
 which lives in the URL and so cannot be a `<Tabs>` with an `onChange`). `dense`
 (2026-08-17) tightens a strip at either size: the write pane's row of four, `lg`, whose
 labels are the pane's own deliberately short `scope*` strings so four words share one line
-in all eleven languages — the row may not wrap.
+in all eleven languages — the row may not wrap. The status chips under it (drafts, scheduled,
+published) may: measured 2026-12-25, they fit one line in every language from 375px up, and at
+320px in Russian a chip moves to a second line whole rather than breaking its word.
 
 **Two stat shapes, one empty state.** `statCard` and the band it stands in, `statBand`, are
 both in [`web/admin/kit-figures.ts`](../src/web/admin/kit-figures.ts) — two shapes, and a third

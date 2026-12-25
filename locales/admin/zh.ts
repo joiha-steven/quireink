@@ -1321,6 +1321,8 @@ const zh = {
   backupNone: '尚无备份',
   backupLastRun: '上次运行',
   backupNever: '从未',
+  backupLastFailed: '上次备份失败',
+  backupOverdue: '定时备份已逾期：没有按时生成定时副本',
   backupToastOk: '完成',
   backupToastFail: '出现错误',
   backupEncrypt: '加密每一份存档',
