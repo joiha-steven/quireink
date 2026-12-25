@@ -38,6 +38,39 @@ describe('writeKept into a directory it may not write to', () => {
     expect(await readdir(DIR)).toEqual([])
   })
 
+  // Bun words the same refusal differently on each system: a kilobyte of NULs where the path
+  // belongs on macOS, nothing after "open" on Linux. The sentence is built from the code, never
+  // from that wording, so a full disk or a read-only mount names the folder too.
+  it('names the folder for any failure of the write, whatever the system calls it', async () => {
+    const { writeFailure } = await import('@/runtime/bun/archive')
+    const coded = (message: string, code: string): Error => Object.assign(new Error(message), { code })
+    for (const [message, code] of [
+      ['EACCES: permission denied, open', 'EACCES'],
+      [`EACCES: permission denied, open '${'\0'.repeat(64)}'`, 'EACCES'],
+      ['ENOSPC: no space left on device, write', 'ENOSPC'],
+      ['EROFS: read-only file system, open', 'EROFS'],
+    ] as const) {
+      const original = coded(message, code)
+      const said = writeFailure(original, '/srv/backups')
+      expect((said as Error).message).toBe(`${code}: cannot write to /srv/backups`)
+      expect((said as Error).cause).toBe(original)
+    }
+    // Already says where, or says nothing a code could stand for: left as it is.
+    const whole = coded("ENOTDIR: not a directory, mkdir '/srv/backups'", 'ENOTDIR')
+    expect(writeFailure(whole, '/srv/backups')).toBe(whole)
+    const plain = new Error('the stream was cancelled')
+    expect(writeFailure(plain, '/srv/backups')).toBe(plain)
+  })
+
+  // What is being READ is not the folder's fault: a failure of the archive stream keeps its words.
+  it('leaves a failure of the stream it is copying from as it was said', async () => {
+    await chmod(DIR, 0o755)
+    const broken = Object.assign(new Error("ENOENT: no such file or directory, open '/uploads/gone.jpg'"), { code: 'ENOENT' })
+    const stream = new ReadableStream<Uint8Array>({ pull(c) { c.error(broken) } })
+    expect(await writeKept('quire-2026-12-25.tar.gz', stream).then(() => null, (e: unknown) => e)).toBe(broken)
+    expect(await readdir(DIR)).toEqual([])
+  })
+
   // Reproduced 2026-12-25: the process killed 50 ms to 800 ms into a backup, six times. Each left
   // a `.part` the size of what it had written, no screen lists one, and nothing ever removed one.
   it('clears a half-written snapshot a killed process left, and leaves a fresh one alone', async () => {

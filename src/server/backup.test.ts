@@ -220,6 +220,9 @@ describe('maybeRunBackup', () => {
       const run = await maybeRunBackup()
       expect(run.error).toMatch(/^writing quire-\d{4}-\d{2}-\d{2}T\d{6}\.tar\.gz to the snapshot store: /)
       expect(lastBackupFailure()?.message).toBe(run.error!)
+      // The reason itself, not the tidy-up after it: removing the half-written file under a
+      // path that is not a folder failed too, and that second error was the one reported.
+      expect(run.error).not.toMatch(/, rm '/)
       expect(Number.isNaN(Date.parse(lastBackupFailure()!.at))).toBe(false)
     } finally {
       if (was === undefined) delete process.env.BACKUP_DIR

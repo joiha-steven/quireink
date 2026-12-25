@@ -53,7 +53,9 @@
 
 - **A backup that cannot be written says which folder.** The message names the snapshot it was
   writing and the folder that refused it, once each, in the log, the activity list and the backup
-  card.
+  card. It says so on Linux as on macOS, for a full disk or a read-only mount as for a
+  folder without permission, and when the backups path is not a folder at all it now gives that
+  reason instead of an unrelated one from tidying up after itself.
 
 - **A backup cut short by a restart leaves nothing behind for long.** A server stopped in the
   middle of a backup left a half-written file in the backups folder that no screen lists and

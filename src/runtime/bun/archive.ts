@@ -30,8 +30,16 @@ function safe(name: string): string {
  * own `releaseLock` once it was read to its end — which `for await` calls on the way out — where the
  * same body through `app.request` did not (2026-10-03). A stream read to its end needs no release.
  */
-async function pump(body: ReadableStream<Uint8Array>, path: string): Promise<number> {
-  const writer = Bun.file(path).writer()
+async function pump(
+  body: ReadableStream<Uint8Array>, path: string, writeFailed: (error: unknown) => unknown = (error) => error,
+): Promise<number> {
+  // Only what the WRITER refuses goes through `writeFailed`: a failure of the stream being read
+  // is not the destination's and keeps its own words.
+  const put = async <T>(work: () => T | Promise<T>): Promise<T> => {
+    try { return await work() } catch (error) { throw writeFailed(error) }
+  }
+  // Opening is where a folder that may not be written to refuses, before a byte is read.
+  const writer = await put(() => Bun.file(path).writer())
   const reader = body.getReader()
   let size = 0
   try {
@@ -39,26 +47,31 @@ async function pump(body: ReadableStream<Uint8Array>, path: string): Promise<num
       const { done, value } = await reader.read()
       if (done) break
       size += value.length
-      await writer.write(value)
+      await put(() => writer.write(value))
     }
   } catch (error) {
     await reader.cancel().catch(() => undefined)
     throw error
   } finally {
-    await writer.end()
+    await put(() => writer.end())
   }
   return size
 }
 
 /**
- * Bun's file writer reports the path it could not open as a run of NUL bytes (1.3.14). That
- * message goes to the log and to the owner's activity list, so the FOLDER is named here instead:
- * `server/backup.ts` already says which snapshot, and the name twice reads as two files.
+ * A refused write, said so an owner can act on it: the code and the FOLDER.
+ *
+ * Bun's file writer does not name what it could not open. On macOS the path is a run of NUL
+ * bytes (1.3.14), on Linux the message stops at "open", and either way the log and the owner's
+ * activity list named no place. So the sentence is built from the error's code and never from
+ * its wording. The folder rather than the file: `server/backup.ts` already says which snapshot,
+ * and the name twice reads as two files. A message that already says where is left alone.
  */
-function named(error: unknown, dir: string): unknown {
-  if (!(error instanceof Error) || !error.message.includes('\u0000')) return error
-  const code = 'code' in error && typeof error.code === 'string' ? error.code : 'write failed'
-  return new Error(`${code}: cannot write to ${dir}`, { cause: error })
+export function writeFailure(error: unknown, dir: string): unknown {
+  if (!(error instanceof Error) || error.message.includes(dir)) return error
+  const code = 'code' in error && typeof error.code === 'string' ? error.code : null
+  if (!code && !error.message.includes('\u0000')) return error
+  return new Error(`${code ?? 'write failed'}: cannot write to ${dir}`, { cause: error })
 }
 
 export const listKept: ArchivePort['listKept'] = async () => {
@@ -120,13 +133,14 @@ export const writeKept: ArchivePort['writeKept'] = async (name, body) => {
   try {
     await mkdir(dir, { recursive: true })
     await clearAbandoned(dir)
-    const size = await pump(body, part)
+    const size = await pump(body, part, (error) => writeFailure(error, dir))
     await rename(part, dest)
     return size
   } catch (error) {
     await body.cancel().catch(() => undefined)
-    await rm(part, { force: true })
-    throw named(error, dir)
+    // The reason is the error in hand: a tidy-up that fails too must not be what is reported.
+    await rm(part, { force: true }).catch(() => undefined)
+    throw error
   }
 }
 
