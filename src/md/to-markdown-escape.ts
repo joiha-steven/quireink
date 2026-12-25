@@ -113,6 +113,62 @@ export function closeLabel(held: { lone: Set<number>; seen: number } | null): vo
 }
 
 /**
+ * THE SECOND SPELLING, for a run of text the ordinary one could not keep as text.
+ *
+ * The rules below escape the least that works, and each was measured on one text node. Three
+ * shapes get past them, all found by typing them into the editor and saving (2026-12-25):
+ *
+ *     [a-z\] is a class      ->  \[a-z\\]            `\[` is written for the bracket, the author's
+ *                                                    own backslash meets the `]`, and that is a
+ *                                                    display formula: the words left the page
+ *     $$$$ is dear, $$ fair   ->  $\$\$$ is dear…      the escapes become the BODY of a formula
+ *     a ++b / c++ d           ->  a ++b\ c++ d         two lines, one underline across the break
+ *
+ * `to-markdown.ts` reads back every run that could hold one of these and, when the notation it
+ * finds is not the notation it wrote, writes the run again with this on. Then nothing is left
+ * to pair: a bracket is its character reference, since `\[` is half of a formula and `[` is
+ * half of a link, and every `$`, and every `=`, `+` and `@` standing beside its twin, takes a
+ * backslash of its own. Uglier source, in a paragraph that would otherwise lose its words.
+ */
+let strict = false
+
+/** Run `write` with the second spelling on, and put the first one back whatever happens. */
+export function strictly<T>(write: () => T): T {
+  const held = strict
+  strict = true
+  try {
+    return write()
+  } finally {
+    strict = held
+  }
+}
+
+/**
+ * Whether any TEXT written since `watchPairs()` could be half of notation nobody meant: a
+ * dollar or a doubled pen character. Real strokes and formulas do not count, so a post drawn
+ * all over with the pen is not parsed twice on a save — only the paragraph whose own words
+ * spell one of these is.
+ */
+let pairable = false
+const PAIRABLE = /\$|==|\+\+|@@|~/
+
+export function watchPairs(): void {
+  pairable = false
+}
+
+export function sawPairs(): boolean {
+  return pairable
+}
+
+const BRACKET_REF: Record<string, string> = { '[': '&#91;', ']': '&#93;' }
+/**
+ * Stands for the opening bracket while a run is written in the second spelling, and becomes
+ * `&#91;` on the way out. A private-use character, so the rule that puts `[^1]` and `[!NOTE]`
+ * back can tell a bracket this file wrote from a `&#91;` the author typed, which is theirs.
+ */
+const OPEN_BRACKET = '\uE05B'
+
+/**
  * A line indented four columns or more is an indented code block, so its first whitespace
  * character is written as an entity, which reads back as the same character and opens nothing.
  *
@@ -154,6 +210,7 @@ export function escapeText(value: string, atLineStart: boolean): string {
   //
   // The pen's three pairs come first and are computed on the RAW text, because they are found
   // by position and every escape inserted before them would move the positions.
+  if (PAIRABLE.test(value)) pairable = true
   const strokes = penOpeners(value)
   // `&` IS ESCAPED ONLY WHERE IT OPENS AN ENTITY, for the reason on `entityStarts`: a bare
   // ampersand means nothing in Markdown, and `M&A` coming back as `M\&A` is a backslash the
@@ -163,11 +220,17 @@ export function escapeText(value: string, atLineStart: boolean): string {
   const strike = strikeForms(value)
   let out = ''
   for (let i = 0; i < value.length; i++) {
-    if (strokes.has(i) || entities.has(i) || dollars.has(i)) out += '\\'
+    const marked = strokes.has(i) || entities.has(i) || dollars.has(i)
+    if (marked) out += '\\'
     const ch = value[i]!
     if (labelMarks !== null && (ch === '[' || ch === ']')) {
-      out += labelMarks.lone.has(labelMarks.seen++) ? `\\${ch}` : ch
+      out += labelMarks.lone.has(labelMarks.seen++) ? (strict ? (ch === '[' ? OPEN_BRACKET : BRACKET_REF[ch]!) : `\\${ch}`) : ch
       continue
+    }
+    if (strict) {
+      const twin = (ch === '=' || ch === '+' || ch === '@') && (value[i - 1] === ch || value[i + 1] === ch)
+      if (ch === '[') { out += OPEN_BRACKET; continue }
+      if ((ch === '$' || ch === '~' || twin) && !marked) { out += `\\${ch}`; continue }
     }
     out += /[\\`*_[<]/.test(ch) || (strike && ch === '~') ? `\\${ch}` : ch
   }
@@ -201,11 +264,15 @@ export function escapeText(value: string, atLineStart: boolean): string {
     // Three tildes open a fence, the same as three backticks — and backticks are always
     // escaped, tildes are not.
     out = out.replace(/\n(\s*)(~{3,})/g, '\n$1\\$2')
+    out = out.replace(/\n(\s*)\$\$/g, '\n$1\\$$$$')
   }
   if (atLineStart) {
     out = unindent(out)
     out = out.replace(/^(\s*)([#>+-])/, '$1\\$2')
     out = out.replace(/^(\s*)(~{3,})/, '$1\\$2')
+    // Two dollars at the start of a line open a display formula as a BLOCK, which ends the
+    // paragraph: `$$$$` typed on a line of its own came back an empty formula (2026-12-25).
+    out = out.replace(/^(\s*)\$\$/, '$1\\$$$$')
     out = out.replace(/^(\s*)(\d+)([.)])/, '$1$2\\$3')
     // The same setext rule as above, for a node that begins its line after a break.
     out = out.replace(/^(\s*)(=+)(?=\n|$)/, '$1\\$2')
@@ -219,5 +286,6 @@ export function escapeText(value: string, atLineStart: boolean): string {
   // the letters. The repair is `ReaderSyntax.ts`'s, and it is the smallest one that is true:
   // un-escape the two COMPLETE shapes the renderer treats as syntax. A lone `\[`, a half
   // written `\[^` — still escaped.
-  return out.replace(/\\\[\^([^\][\\]+)\]/g, '[^$1]').replace(/\\\[!([^\][\\]+)\]/g, '[!$1]')
+  return out.replace(/(?:\\\[|\uE05B)\^([^\][\\]+)\]/g, '[^$1]').replace(/(?:\\\[|\uE05B)!([^\][\\]+)\]/g, '[!$1]')
+    .replaceAll(OPEN_BRACKET, BRACKET_REF['[']!)
 }

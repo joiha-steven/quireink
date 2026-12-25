@@ -141,6 +141,30 @@ describe('the corpus, saved once, still publishes the same page', () => {
   }
 })
 
+/**
+ * The fixtures whose SUMMARY moves on a save, though the page does not.
+ *
+ * `toPlainText` reads the source with regular expressions, so two spellings of one page can
+ * summarise differently — the excerpt, the meta description, the OG card and the RSS summary
+ * changing because somebody opened a post. Seven of 45 did on 2026-12-25; these two are left,
+ * and in both the summary AFTER the save is the one that matches the page.
+ */
+const SUMMARY_MOVES: Record<string, string> = {
+  'dangerous-href-obfuscated.md': 'a tab inside the address makes it not a link; as typed it is summarised as one',
+  'entities.md': 'a named reference is summarised as typed (`&copy;`); the editor saves the character',
+}
+
+describe('the corpus, saved once, still summarises the same', () => {
+  for (const file of FIXTURES) {
+    it(`${file}${SUMMARY_MOVES[file] ? ` — moves: ${SUMMARY_MOVES[file]}` : ''}`, async () => {
+      const { toPlainText } = await import('@/utils')
+      const source = readFileSync(join(CORPUS, file), 'utf8')
+      const same = toPlainText(await roundTrip(source)) === toPlainText(source)
+      expect(same).toBe(!(file in SUMMARY_MOVES))
+    })
+  }
+})
+
 describe('the excuses stay few, and stay excuses', () => {
   it('counts behaviours rather than names, and keeps a bound on both', () => {
     // Counting NAMES alone makes one legitimate change look like drift — a single behaviour

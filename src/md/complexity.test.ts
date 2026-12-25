@@ -20,7 +20,8 @@
 // suite like this starts failing for reasons nobody believes.
 
 import { describe, expect, it } from 'bun:test'
-import { toHtml } from './index'
+import { parse, toHtml } from './index'
+import { toMarkdown } from './to-markdown'
 
 /** Milliseconds for one render, median of three, so a single scheduling hiccup cannot decide. */
 function render(source: string): number {
@@ -112,5 +113,22 @@ describe('a hostile document still has a bounded cost', () => {
       // hundredfold a quadratic costs: `\\` was 35 before `matchMathAtPos`.
       expect({ run, over: render(run.repeat(SIZE)) / baseline < 40 }).toEqual({ run, over: true })
     }
+  })
+
+  it('a long post of prose with citations renders after a save as it did before one', () => {
+    // The ordinary shape that was quadratic: a save writes `[1]` as `\\[1]`, an opener of display
+    // maths with no closer, and each one scanned to the end of its block. 81 KB of prose took
+    // 8 ms as typed and 1,805 ms after one pass through the editor (2026-09-19); it is 4 ms and
+    // 8 ms now. The bound is the usual generous one: only the old growth can reach it.
+    let prose = ''
+    for (let i = 1; prose.length < 81_000; i++) {
+      prose += `A sentence of ordinary prose cites a source [${i % 40 + 1}] and then another [${i % 7 + 1}].${i % 6 === 0 ? '\n\n' : ' '}`
+    }
+    const saved = toMarkdown(parse(prose))
+    expect(saved).toContain('\\[1]')
+    expect(toHtml(saved, {})).toBe(toHtml(prose, {}))
+    expect(render(saved)).toBeLessThan(250)
+    // And as ONE paragraph, where "to the end of the block" is the whole post.
+    expect(render(toMarkdown(parse(prose.replace(/\n\n/g, ' '))))).toBeLessThan(250)
   })
 })
