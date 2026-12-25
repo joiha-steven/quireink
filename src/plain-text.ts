@@ -19,9 +19,13 @@ const stripTex = (tex: string) =>
 const LINK_DEFINITION = /^[ \t]{0,3}\[([^\]^\n][^\]\n]*)\]:[ \t]*\S+.*$/gm
 
 const WORD_CHAR = /[\p{L}\p{N}]/u
-const HEAD = String.raw`[ \t]*(?:(?:[-+*]|\d{1,9}[.)])[ \t]+|>[ \t]?)`
-const LINE_HEAD = new RegExp(`^${HEAD}+`, 'gm')
-const HEADING_AT_HEAD = new RegExp(String.raw`^(${HEAD}*)#{1,6}(?=[ \t]|$)(.*)$`, 'gm')
+// ONE marker with the space in front of it, as a group of its own: repeated, each turn must
+// take a marker, so there is one way to read a line however many it holds. Written with the
+// space on BOTH sides of the marker it was ambiguous, and `> ` twenty-four times in front of
+// a word took 435 ms where sixteen took 1.5.
+const MARKER = String.raw`(?:[ \t]*(?:(?:[-+*]|\d{1,9}[.)])(?=[ \t])|>))`
+const LINE_HEAD = new RegExp(`^${MARKER}+`, 'gm')
+const HEADING_AT_HEAD = new RegExp(String.raw`^(${MARKER}*[ \t]*)#{1,6}(?=[ \t]|$)(.*)$`, 'gm')
 
 /** A heading's text without its closing run of `#`, which needs a space in front to be one. */
 function withoutClosingHashes(rest: string): string {

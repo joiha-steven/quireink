@@ -112,6 +112,22 @@ describe('prose that spells a pen stroke', () => {
     }
   })
 
+  it('keeps a stroke over words that begin or end with its own mark', () => {
+    const MARK = { underline: '+', ink: '=', ring: '@' } as const
+    for (const type of ['underline', 'ink', 'ring'] as const) {
+      const m = MARK[type]
+      for (const word of [`C${m}${m}`, `a${m}`, `${m}b`, `${m}${m}b`, `${m}ba${m}a`, `${m}`, `${m}${m}${m}`, `a ${m}${m} b${m}`]) {
+        const saved = toMarkdown(doc(text('see '), { type, raw: '', children: [text(word)] }, text(' now')))
+        expect(reopened(saved)).toBe(`see {${type}:${word}} now`)
+        expect(toMarkdown(parse(saved))).toBe(saved)
+      }
+    }
+  })
+
+  it('and writes an ordinary stroke with no entity in it', () => {
+    expect(toMarkdown(doc(text('see '), { type: 'underline', raw: '', children: [text('C + code = x')] }))).toBe('see ++C + code = x++\n')
+  })
+
   it('and the counter-test: prose that pairs with nothing keeps no backslash', () => {
     expect(toMarkdown(doc(text('x == y and C++ costs $5, see [1]')))).toBe('x == y and C++ costs $5, see \\[1]\n')
     expect(toMarkdown(doc(text('i++ then'), BREAK, text('j++ too')))).toBe('i++ then\\\nj++ too\n')

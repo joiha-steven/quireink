@@ -132,8 +132,9 @@ export function closeLabel(held: { lone: Set<number>; seen: number } | null): vo
  * `to-markdown.ts` reads back every run that could hold one of these and, when the notation it
  * finds is not the notation it wrote, writes the run again with this on. Then nothing is left
  * to pair: a bracket is its character reference, since `\[` is half of a formula and `[` is
- * half of a link, and every `$`, and every `=`, `+` and `@` standing beside its twin, takes a
- * backslash of its own. Uglier source, in a paragraph that would otherwise lose its words.
+ * half of a link; every `$` and `~` takes a backslash of its own; and every `=`, `+` and `@`
+ * standing beside its twin or at an end of its text is its character reference too. Uglier
+ * source, in a paragraph that would otherwise lose its words.
  */
 let strict = false
 
@@ -161,11 +162,17 @@ export function watchPairs(): void {
   pairable = false
 }
 
+/** Said by the writer of a stroke whose words touch its fence with the fence's own character. */
+export function flagPairs(): void {
+  pairable = true
+}
+
 export function sawPairs(): boolean {
   return pairable
 }
 
 const BRACKET_REF: Record<string, string> = { '[': '&#91;', ']': '&#93;' }
+const MARK_REF: Record<string, string> = { '=': '&#61;', '+': '&#43;', '@': '&#64;' }
 /**
  * Stands for the opening bracket while a run is written in the second spelling, and becomes
  * `&#91;` on the way out. A private-use character, so the rule that puts `[^1]` and `[!NOTE]`
@@ -243,9 +250,14 @@ export function escapeText(value: string, atLineStart: boolean): string {
       continue
     }
     if (strict) {
-      const twin = (ch === '=' || ch === '+' || ch === '@') && (value[i - 1] === ch || value[i + 1] === ch)
+      // A pen character beside its twin, or at either end of the text, where it would meet a
+      // stroke's own fence: `C++` underlined was written `++C++++`, which is no stroke at all.
+      // Its character reference, since the pen's grammar does not read a backslash.
+      const pen = (ch === '=' || ch === '+' || ch === '@')
+        && (value[i - 1] === ch || value[i + 1] === ch || i === 0 || i === value.length - 1)
       if (ch === '[') { out += openBracket; continue }
-      if ((ch === '$' || ch === '~' || twin) && !marked) { out += `\\${ch}`; continue }
+      if (pen && !marked) { out += MARK_REF[ch]!; continue }
+      if ((ch === '$' || ch === '~') && !marked) { out += `\\${ch}`; continue }
     }
     out += /[\\`*_[<]/.test(ch) || (strike && ch === '~') ? `\\${ch}` : ch
   }

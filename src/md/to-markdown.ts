@@ -26,7 +26,7 @@ import { inlineChildren, mergeText } from './ast'
 import { parseInline } from './inline'
 import { mathToMarkdown } from './math-syntax'
 // The escaping half (2026-09-21). See that file's header for the seam.
-import { closeLabel, escapeText, openLabel, sawPairs, strictly, watchPairs } from './to-markdown-escape'
+import { closeLabel, escapeText, flagPairs, openLabel, sawPairs, strictly, watchPairs } from './to-markdown-escape'
 import { isBareAutolink } from './gfm-autolink'
 
 /**
@@ -110,6 +110,16 @@ function inlineToMarkdown(nodes: Inline[], atLineStart = true): string {
     first = node.type === 'softbreak' || node.type === 'hardbreak'
   }
   return out
+}
+
+/**
+ * The words under a stroke. Where they begin or end with the stroke's own character the
+ * fence and the words run together, so the run is flagged to be read back (`inlineRun`).
+ */
+function stroke(mark: string, children: Inline[]): string {
+  const inner = inlineToMarkdown(children, false)
+  if (inner.startsWith(mark) || inner.endsWith(mark)) flagPairs()
+  return inner
 }
 
 /**
@@ -199,11 +209,11 @@ function oneInline(node: Inline, atLineStart: boolean): string {
     case 'image':
       return `![${labelToMarkdown(node.alt)}](${url(node.url)}${title(node.title)})`
     case 'ink':
-      return delimited('==', `==${node.ink && node.ink !== 'yellow' ? `#${node.ink}` : ''}`, inlineToMarkdown(node.children, false))
+      return delimited('==', `==${node.ink && node.ink !== 'yellow' ? `#${node.ink}` : ''}`, stroke('=', node.children))
     case 'underline':
-      return delimited('++', `++${node.ink ? `#${node.ink}` : ''}`, inlineToMarkdown(node.children, false))
+      return delimited('++', `++${node.ink ? `#${node.ink}` : ''}`, stroke('+', node.children))
     case 'ring':
-      return delimited('@@', `@@${node.ink ? `#${node.ink}` : ''}`, inlineToMarkdown(node.children, false))
+      return delimited('@@', `@@${node.ink ? `#${node.ink}` : ''}`, stroke('@', node.children))
     case 'math':
       // THE DELIMITER THE AUTHOR CHOSE, never a normalised one. Four spellings mean maths on
       // this blog and a save that picks its favourite rewrites a file nobody asked it to

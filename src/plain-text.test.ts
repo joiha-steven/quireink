@@ -26,6 +26,24 @@ describe('toPlainText, where it read the source and the page disagreed', () => {
     expect(toPlainText('> - > x')).toBe('- x')
   })
 
+  it('and inside a quote, where the editor writes two spaces and more between markers', () => {
+    expect(toPlainText('> - b\n>\n>   > c')).toBe('- b c')
+    expect(toPlainText('> - b\n>\n>   > > c')).toBe('- b c')
+    expect(toPlainText('> 10. b\n>\n>     ## Head')).toBe('10. b Head')
+    expect(toPlainText('>  ## Title\n>\n>  words')).toBe('Title words')
+    expect(toPlainText('>  > x')).toBe('x')
+  })
+
+  it('reads a line of thousands of markers in time that grows with its length', () => {
+    const started = performance.now()
+    for (const head of ['> ', '>', '>  ', '- > ', '1. >   - ', '-  ']) {
+      toPlainText(`${head.repeat(8000)}x #`)
+      toPlainText(`${head.repeat(8000)}# x #`)
+      toPlainText(`${head.repeat(30)}x #`)
+    }
+    expect(performance.now() - started).toBeLessThan(250)
+  })
+
   it('keeps an underscore inside a word', () => {
     expect(toPlainText('snake_case_name and _emphasis_ and __init__')).toBe('snake_case_name and emphasis and init')
   })
