@@ -5,8 +5,8 @@
 // several hundred NUL bytes where Bun 1.3.14 puts the path. grep called the log a binary file.
 
 import { describe, expect, it, afterAll } from 'bun:test'
-import { chmod, mkdir, readdir, rm } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { chmod, mkdir, readdir, rm, utimes, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { writeKept } from '@/runtime/bun/archive'
 
 const DIR = resolve('./.tmp/test-archive-write')
@@ -35,6 +35,23 @@ describe('writeKept into a directory it may not write to', () => {
     expect(message).toContain('EACCES')
     expect(message).toContain('quire-2026-12-25.tar.gz.part')
     expect(await readdir(DIR)).toEqual([])
+  })
+
+  // Reproduced 2026-12-25: the process killed 50 ms to 800 ms into a backup, six times. Each left
+  // a `.part` the size of what it had written, no screen lists one, and nothing ever removed one.
+  it('clears a half-written snapshot a killed process left, and leaves a fresh one alone', async () => {
+    await chmod(DIR, 0o755)
+    const old = join(DIR, 'quire-2026-12-01T000000-scheduled.tar.gz.part')
+    const fresh = join(DIR, 'quire-2026-12-25T000000-manual.tar.gz.part')
+    await writeFile(old, 'half')
+    await writeFile(fresh, 'half, and still being written by another backup')
+    const hoursAgo = new Date(Date.now() - 2 * 3_600_000)
+    await utimes(old, hoursAgo, hoursAgo)
+
+    await writeKept('quire-2026-12-25.tar.gz', body())
+    expect((await readdir(DIR)).sort()).toEqual(['quire-2026-12-25.tar.gz', 'quire-2026-12-25T000000-manual.tar.gz.part'])
+    await rm(fresh)
+    await rm(join(DIR, 'quire-2026-12-25.tar.gz'))
   })
 
   it('still writes where it may', async () => {

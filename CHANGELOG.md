@@ -39,6 +39,10 @@
   writable, the message in the log and in the activity list was several hundred NUL bytes where
   the file name belongs. It names the file.
 
+- **A backup cut short by a restart leaves nothing behind for long.** A server stopped in the
+  middle of a backup left a half-written file in the backups folder that no screen lists and
+  nothing removed, one for every such stop. The next backup removes any that are over an hour old.
+
 - **Start from a backup cannot be blocked by a visitor.** On a blog nobody had claimed yet, one
   notebook code or one webmention from a stranger made every later load answer "not empty", with
   no screen to clear it. What a visitor leaves there is replaced by the archive, as a pageview

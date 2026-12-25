@@ -77,6 +77,24 @@ export const listKept: ArchivePort['listKept'] = async () => {
   return out
 }
 
+/** Longer than any snapshot takes to write; a `.part` untouched for this long has no writer. */
+const ABANDONED_MS = 3_600_000
+
+/**
+ * A process killed mid-backup cannot run the `catch` that removes its `.part`, and a `.part` is
+ * not a snapshot name, so nothing lists it, prunes it or shows it: each one stayed on the disk at
+ * whatever size it had reached. The next backup clears them, by age, so one being written right
+ * now by another request is left alone.
+ */
+async function clearAbandoned(dir: string): Promise<void> {
+  for (const name of await readdir(dir)) {
+    if (!name.endsWith('.part')) continue
+    const path = join(dir, name)
+    const info = await stat(path).catch(() => null)
+    if (info?.isFile() && Date.now() - info.mtimeMs > ABANDONED_MS) await rm(path, { force: true })
+  }
+}
+
 /**
  * WRITTEN BESIDE ITS NAME, then renamed: a failure removes only its own `.part`, never a
  * finished snapshot that happens to share the name, and `.part` is not a snapshot name, so a
@@ -88,6 +106,7 @@ export const writeKept: ArchivePort['writeKept'] = async (name, body) => {
   const part = `${dest}.part`
   try {
     await mkdir(dir, { recursive: true })
+    await clearAbandoned(dir)
     const size = await pump(body, part)
     await rename(part, dest)
     return size
