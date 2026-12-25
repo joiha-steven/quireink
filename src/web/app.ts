@@ -110,9 +110,7 @@ export function createApp(): Hono {
 
   // Every request is timed and logged here rather than at the end of each handler. A rule
   // kept by remembering it is a rule that a route eventually forgets.
-  app.use('*', requestLogger())
-  // Next, so the refusal still gets its line, and before the first middleware that parses the URL.
-  app.use('*', wellFormedUrl())
+  app.use('*', requestLogger(), wellFormedUrl()) // in this order: a refused URL still gets its line
 
   // ...and the same argument for errors: a handler may throw, and this is the one place
   // that becomes a logged, typed 500.

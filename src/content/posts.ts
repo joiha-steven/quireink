@@ -120,10 +120,7 @@ export async function searchPosts(query: string): Promise<Post[]> {
   // 200 chars, because `ftsQuery` makes one AND-ed phrase per token: the length of the
   // string is the work. The `/search` page capped its input and the JSON API did not.
   const q = query.trim().slice(0, 200)
-  if (!q) return []
-  // Only control characters: no word is left to match, and an empty match is an FTS5 syntax error.
-  const match = ftsQuery(q)
-  if (!match) return []
+  if (!ftsQuery(q)) return [] // nothing typed, or only control characters: an empty MATCH is a syntax error
   const accented = accentedWords(q).length > 0
   // The body is read only when there is an accent to check it against, and it is read into
   // this process and dropped by `rowToMeta`: the endpoint above still answers with metadata
@@ -136,7 +133,7 @@ export async function searchPosts(query: string): Promise<Post[]> {
          join posts p on p.rowid = f.rowid
         where posts_fts match ? and ${liveOnly('p')} and p.status = 'published' and p.date <= ?
         order by p.date desc limit ?`,
-      match,
+      ftsQuery(q),
       nowMs(),
       accented ? SEARCH_CANDIDATES : SEARCH_LIMIT,
     )
