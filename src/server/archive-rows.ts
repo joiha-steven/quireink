@@ -11,6 +11,7 @@ import type { Manifest } from '@/server/archive'
 import type { TarItem } from '@/server/tar'
 import type { Kind } from '@/store/db'
 import { splitSql } from '@/store/sql-split'
+import { isReservedBlobPath } from '@/runtime/blob-reserved'
 
 export type TableEntry = Manifest['databases'][Kind]['tables'][number]
 
@@ -36,11 +37,13 @@ const KINDS: readonly Kind[] = ['content', 'analytics']
  *
  * A backslash and a colon too: on Windows each is a separator or a drive, so `..\..\x` passed the
  * split on `/` and `path.join` took it out of the store. The store refuses a colon in a name anyway.
+ *
+ * And what no store holds: a NUL, and `private/`, which is the runtime's on both (`blob-reserved.ts`).
  */
 export function uploadPath(name: string): string | null {
   if (!name.startsWith('uploads/')) return null
   const path = name.slice('uploads/'.length)
-  if (path === '' || path.startsWith('/') || /[\\:]/.test(path) || path.split('/').some((p) => p === '..' || p === '.' || p === '')) {
+  if (path === '' || path.startsWith('/') || /[\\:\0]/.test(path) || isReservedBlobPath(path) || path.split('/').some((p) => p === '..' || p === '.' || p === '')) {
     throw new ArchiveFault(`unsafe-path: ${name}`)
   }
   return path

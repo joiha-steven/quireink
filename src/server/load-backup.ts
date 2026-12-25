@@ -23,6 +23,7 @@ import { forgetStorageStats } from '@/media/storage-stats'
 import { deleteByPathname, uploadFile, readBlob } from '@/media/blob'
 import { beginLiveLoad, firstNonEmptyTable, liveColumns, liveLedgers } from '@/store/archive-load'
 import type { Kind } from '@/store/db'
+import { one } from '@/store/query'
 import { APP_VERSION } from '@/version'
 import { readEnv } from '@/env'
 
@@ -84,6 +85,21 @@ async function bytesOf(body: AsyncIterable<Uint8Array>, size: number, pathname: 
 }
 
 /**
+ * An error that says the ARCHIVE is wrong, from the layers under this one that only throw `Error`:
+ * a line that is not a row (`store/rows.ts`), a row the live schema refuses, and a name the blob
+ * store cannot hold. Each was answered 500 with the raw message on the setup screen — the store's
+ * absolute path included — where a damaged archive is a 422 (2026-12-25). Anything else (a full
+ * disk, a locked database) is still the server's and stays a 500.
+ */
+function archivesFault(error: unknown, what: string): unknown {
+  if (error instanceof ArchiveFault || error instanceof LoadRefusal) return error
+  const { message = '', code = '' } = error as { message?: string; code?: string }
+  const archives = error instanceof SyntaxError || /^rows: | constraint failed|^Invalid blob path/.test(message)
+    || ['ENOTDIR', 'EISDIR', 'ENAMETOOLONG', 'ERR_INVALID_ARG_VALUE'].includes(code)
+  return archives ? new ArchiveFault(`unloadable: ${what}: ${message}`) : error
+}
+
+/**
  * Load `source` into this blog, which must have no owner and no content. On success the blog is
  * claimed by the account in the archive; on any failure every table this touched is emptied
  * again and every upload it wrote removed, and the error is thrown.
@@ -138,7 +154,8 @@ async function loadOpened(items: AsyncGenerator<TarItem>): Promise<Loaded> {
     const report = await readRows(items, manifest, {
       // The live schema is this release's, and the manifest has just been held to it.
       schema: () => {},
-      table: (k, entry, lines) => load.table(k, entry.name, entry.columns, lines),
+      table: (k, entry, lines) => load.table(k, entry.name, entry.columns, lines)
+        .catch((error: unknown) => { throw archivesFault(error, entry.name) }),
       upload: async (pathname, size, body) => {
         const bytes = await bytesOf(body, size, pathname)
         try {
@@ -147,13 +164,21 @@ async function loadOpened(items: AsyncGenerator<TarItem>): Promise<Loaded> {
         } catch (error) {
           // Already there with the same bytes is fine (a picture the install shipped with);
           // already there and different is somebody's file, and this never overwrites one.
-          if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-          if (!(await readBlob(pathname)).equals(bytes)) throw new ArchiveFault(`exists: ${pathname}`)
+          if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw archivesFault(error, 'an upload')
+          // `EEXIST` is also what a name UNDER an existing file comes back as, and then there is
+          // nothing to read.
+          const there = await readBlob(pathname).catch((e: unknown) => { throw archivesFault(e, 'an upload') })
+          if (!there.equals(bytes)) throw new ArchiveFault(`exists: ${pathname}`)
         }
       },
     })
-    load.finish()
-    if (noUsersYet()) throw new ArchiveFault('no-owner')
+    try { load.finish() } catch (error) { throw archivesFault(error, 'the rows') }
+    // ONE account, the archive's owner. `createUser` is what keeps a blog to one, and a load does
+    // not go through it: an archive with a second row in `users` loaded, that account signed in
+    // with its own password, and no screen lists accounts for the owner to find it on (2026-12-25).
+    const accounts = one<{ n: number }>('select count(*) as n from users')?.n ?? 0
+    if (accounts === 0) throw new ArchiveFault('no-owner')
+    if (accounts > 1) throw new ArchiveFault(`owners: ${accounts} accounts, and a blog has one`)
     const mcpTokens = report.tables.find((t) => t.kind === 'content' && t.name === 'mcp_tokens')?.rows ?? 0
     return { ...report, version: manifest.version, mcpTokens }
   } catch (error) {

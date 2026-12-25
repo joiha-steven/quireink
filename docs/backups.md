@@ -293,12 +293,12 @@ post count against what the site actually shows: an untested backup is a belief,
 
 A fresh install that nobody has claimed yet offers **Start from a backup** on its setup screen.
 It takes an archive written by the **same version** — the manifest's version and both migration
-ledgers must equal the running ones, or it refuses and says which version to upgrade the old
-blog to before taking a new backup — and loads every row and upload into the empty blog. It is
-protected exactly like the claim (the setup link or `SETUP_CODE`), it refuses a blog that has an
-owner or any content, and afterwards the blog belongs to the account in the archive: sign in as
-before. This is how a blog moves between machines, or between Bun and Cloudflare: a fresh
-install, and the backup loaded into it.
+ledgers must equal the running ones, or it refuses and names the version to upgrade the old blog
+to first — and loads every row and upload into the empty blog. It is protected exactly like the
+claim (the setup link or `SETUP_CODE`) and refuses a blog that has an owner or any content; what
+a visitor left there (a pageview, a notebook code, a webmention) is not content and is replaced.
+Afterwards the blog belongs to the ONE account in the archive (two are refused): sign in as
+before. This is how a blog moves between machines, or between Bun and Cloudflare.
 
 A sealed archive asks for its key (the line in the key file) or its passphrase there, used once,
 in memory, and never stored. The archive streams straight from the upload into the tables — it is
