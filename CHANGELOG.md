@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## Unreleased
+
+### Fixed
+
+- **One address could stop the whole blog.** Asking for a share card whose bottom line is a
+  single letter, for example `/og?title=a&site=a`, sent the drawing code into a loop it never
+  left. The blog then answered nothing at all, to anyone, until it was restarted, and no sign-in
+  was needed to do it. A blog whose own name is one letter did this to itself the first time a
+  page without a date was shared. The card is drawn now, in the usual fraction of a second.
+
 ## 2026-11-19 · Quire Ink 2.2.23
 
 A video file goes into a post the way a picture does, and the code is open source again, under

@@ -226,8 +226,11 @@ function marked(text: string, size: number, lines?: number): Node {
       ...STROKE,
       display: 'flex',
       // A word wider than the column breaks inside itself instead of running off the card.
+      // Only a word that HAS an inside: satori 0.29.1 never returns from a one-grapheme word
+      // told to break anywhere, when the box around it shrinks to fit and the margin below
+      // pulls it narrower than the glyph. One request for such a card stopped the whole process.
       maxWidth: '100%',
-      wordBreak: 'break-all',
+      ...(graphemes(w).length > 1 ? { wordBreak: 'break-all' as const } : {}),
       color: HEADING,
       fontSize: size,
       lineHeight: 1.24,

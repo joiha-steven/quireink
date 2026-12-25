@@ -24,6 +24,18 @@ export async function ogCardRendersHere(): Promise<void> {
 }
 
 /**
+ * The card whose foot is one letter (2026-12-25). On Bun it never came back: the same tree goes to
+ * the same satori here, so a Worker would have spent its whole CPU allowance on it and answered
+ * 1102. `src/render/og-card-hang.test.ts` holds the clock; this holds that workerd draws it at all.
+ */
+export async function ogCardOfOneLetterHere(): Promise<void> {
+  for (const card of [{ title: 'a', site: 'a' }, { title: 'a', date: '7' }, { title: 'A title', site: 'я' }]) {
+    const png = await renderOgCard(card)
+    if (!PNG.every((b, i) => png[i] === b)) throw new Error(`the card ${JSON.stringify(card)} is not a PNG`)
+  }
+}
+
+/**
  * The card's date in workerd's own ICU (ADR 0074): V8 writes dates with its own data, not JSC's,
  * so the fallback is only right if V8's Japanese date carries the kanji the card cannot draw and
  * its Vietnamese one is drawn. A Vietnamese post on an English blog is dated in Vietnamese; a
