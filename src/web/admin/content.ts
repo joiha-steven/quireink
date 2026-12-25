@@ -28,7 +28,7 @@ import { SlugConflictError, saveNew } from '@/content/slugs'
 import { finalizeContentMedia } from '@/media/finalize'
 import { clearCache } from '@/server/cache'
 import { logActivity } from '@/server/activity'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 import { ownerRouter, param, QUIET } from '@/web/guard'
 
 /**
@@ -65,7 +65,7 @@ function finalizeAfterResponse(content: string, featuredImage?: string): void {
 
 /** A JSON body, or `{}` when it is absent or malformed. */
 const body = async <T>(c: Context): Promise<Partial<T>> =>
-  (await c.req.json().catch(() => ({}))) as Partial<T>
+  (await jsonBody(c)) as Partial<T>
 
 export function contentRoutes() {
   const router = ownerRouter()

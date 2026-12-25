@@ -15,7 +15,7 @@ import { getViewTotalsSince } from '@/analytics/summary'
 import { storageStats } from '@/media/storage-stats'
 import { updateState } from '@/server/update-check'
 import { logActivity } from '@/server/activity'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 import { owner, ownerRouter, QUIET } from '@/web/guard'
 import { verifyPassword } from '@/auth/password'
 import { passwordHashFor } from '@/auth/users'
@@ -102,7 +102,7 @@ export function cloudflareUpdateRoutes() {
     if (no) return no
     const { user } = owner(c)
     if (rateLimited(`security:${clientIp(c)}`, 10, 5 * 60_000)) return fail(c, 'too_many_attempts', 429)
-    const input = (await c.req.json().catch(() => ({}))) as { current?: unknown; confirm?: unknown }
+    const input = (await jsonBody(c)) as { current?: unknown; confirm?: unknown }
     const stored = passwordHashFor(user.username)
     if (!stored || typeof input.current !== 'string' || !(await verifyPassword(stored.hash, input.current))) return fail(c, 'wrong_password', 403)
     const host = new URL(resolveSiteUrl(await getSettings())).hostname

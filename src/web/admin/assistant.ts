@@ -8,12 +8,12 @@ import { z } from 'zod'
 import { runAssistant, type Turn } from '@/server/assistant'
 import { createChat, deleteChat, getChat, listChats, renameChat, saveChat } from '@/server/assistant-chats'
 import type { Context } from 'hono'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 import { ownerRouter, param, QUIET } from '@/web/guard'
 
 // The same local helper the other admin route files carry.
 const body = async <T>(c: Context): Promise<Partial<T>> =>
-  (await c.req.json().catch(() => ({}))) as Partial<T>
+  (await jsonBody(c)) as Partial<T>
 
 /** The conversation ceiling, and therefore the ceiling on how many calls one verdict can name. */
 const MAX_TURNS = 60

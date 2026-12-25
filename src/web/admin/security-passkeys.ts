@@ -21,7 +21,7 @@ import {
 } from '@/auth/passkeys'
 import { parseClientData, verifyRegistration } from '@/auth/webauthn'
 import { logAuthEvent } from '@/server/activity'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 import { owner, ownerRouter, QUIET } from '@/web/guard'
 import { confirms, isResponse } from '@/web/admin/security'
 import { fromB64url, isIpHost, rpIdFor } from '@/web/passkey-routes'
@@ -30,7 +30,7 @@ const b64url = (b: Uint8Array): string => Buffer.from(b).toString('base64url')
 
 /** The body, read once. `confirms` reads it too; Hono caches the parsed JSON, so this is free. */
 const body = async (c: Context): Promise<Record<string, unknown>> =>
-  ((await c.req.json().catch(() => ({}))) as Record<string, unknown>)
+  ((await jsonBody(c)) as Record<string, unknown>)
 
 export function passkeyAdminRoutes() {
   const router = ownerRouter()

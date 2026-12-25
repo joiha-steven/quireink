@@ -1,6 +1,6 @@
 // The owner's search (ADR 0024). Every test here is a way the OLD admin filter failed:
 // it could not see a body, could not see a draft, and could not see a page at all.
-import { describe, it, expect, beforeEach, afterAll } from 'bun:test'
+import { describe, it, expect, beforeEach, afterAll, spyOn } from 'bun:test'
 import { freshDatabase, dropDatabase } from '@/test/db'
 import { db } from '@/test/sqlite'
 import { savePost } from '@/content/posts'
@@ -19,6 +19,20 @@ beforeEach(() => {
 const slugs = async (q: string) => (await searchEverything(q)).map((h) => h.slug)
 
 describe('searchEverything', () => {
+  // A NUL ended the string SQLite's parser saw ("unterminated string"), and a query of nothing
+  // else was an empty match: both an [ERROR] line and no results (2026-12-25).
+  it('reads past a control character, and answers a query of only those with nothing', async () => {
+    await savePost({ title: 'Findable', status: 'draft', content: 'a needle in a haystack' })
+    const errors = spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await slugs('needle \u0000 haystack')).toEqual(['findable'])
+      expect(await slugs('\u0000')).toEqual([])
+      expect(errors).not.toHaveBeenCalled()
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
   it('finds a DRAFT by a sentence in its body — the thing the old filter could not do', async () => {
     await savePost({
       title: 'Ligatures', status: 'draft',

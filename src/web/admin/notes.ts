@@ -12,7 +12,7 @@ import { SlugConflictError, saveNew } from '@/content/slugs'
 import { finalizeContentMedia } from '@/media/finalize'
 import { clearCache } from '@/server/cache'
 import { logActivity } from '@/server/activity'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 import { afterNoteSaved } from '@/server/webmention'
 import { getSettings, resolveSiteUrl } from '@/content/settings'
 import { ownerRouter, param, QUIET } from '@/web/guard'
@@ -21,7 +21,7 @@ import type { Context } from 'hono'
 /** The same ceiling the post and page autosaves have (`content.ts`). */
 const AUTOSAVE_MAX = 1_000_000
 
-const body = async <T>(c: Context): Promise<Partial<T>> => (await c.req.json()) as Partial<T>
+const body = async <T>(c: Context): Promise<Partial<T>> => (await jsonBody(c)) as Partial<T>
 
 export function noteRoutes() {
   const router = ownerRouter()

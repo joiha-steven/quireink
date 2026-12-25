@@ -1,5 +1,38 @@
 # CHANGELOG
 
+## Unreleased
+
+### Fixed
+
+- **A request that makes no sense is refused, not answered with a server error.** A sign-in,
+  comment, subscribe or setup request whose body was the JSON word `null` got a 500, and so did
+  any request with a Host header that is not a host name. Both get a 400 now, on every route.
+
+- **A reader who closes the page mid-send is not an error.** A form or upload cut off before it
+  finished was written to the server log with a stack trace and to the owner's activity list as
+  an error. On the routes with a size limit the half-sent request was also never let go, so each
+  one held a little memory until the next restart. It is answered and released now, and logged
+  as one ordinary line.
+
+- **One request is one line in the log.** An address containing a line break or a NUL byte was
+  written to the log as it came, so a visitor could make the log show a line that never happened
+  and `grep` treated the file as binary. Such characters are written percent-encoded.
+
+- **The AI door answers "not here" when it is off.** With MCP switched off, which is the default,
+  its three sign-in addresses answered 503 and wrote an error line for every visit, which reads
+  as an outage to an uptime monitor. They answer 404.
+
+- **Searching for nothing readable finds nothing, quietly.** A search made only of control
+  characters wrote an error line on the reader's search, and one with a NUL in it failed on the
+  owner's search. Both return what the rest of the words find.
+
+- **The analytics page of an oddly named address opens.** Asking for one page's numbers by a
+  name such as `__proto__` answered 500.
+
+- **A backup that cannot be written says which file.** When the backups folder was not
+  writable, the message in the log and in the activity list was several hundred NUL bytes where
+  the file name belongs. It names the file.
+
 ## 2026-11-19 · Quire Ink 2.2.23
 
 A video file goes into a post the way a picture does, and the code is open source again, under

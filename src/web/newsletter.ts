@@ -15,7 +15,7 @@ import { emailBrand } from '@/news/email-brand'
 import { getSettings, resolveSiteUrl } from '@/content/settings'
 import { t } from '@/i18n/i18n'
 import { clientIp, rateLimited } from '@/server/rate-limit'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 
 /** Tight, unlike the analytics cap: each attempt can send an email to a stranger. */
 const SIGNUPS_PER_MINUTE = 5
@@ -42,7 +42,7 @@ async function readEmail(c: Context): Promise<Submission> {
   const type = c.req.header('content-type') ?? ''
   const fields = type.includes('form')
     ? ((await c.req.parseBody().catch(() => ({}))) as Record<string, unknown>)
-    : ((await c.req.json().catch(() => ({}))) as Record<string, unknown>)
+    : ((await jsonBody(c)) as Record<string, unknown>)
   const ts = typeof fields.ts === 'string' ? Number(fields.ts) : NaN
   return {
     email: typeof fields.email === 'string' ? fields.email : '',

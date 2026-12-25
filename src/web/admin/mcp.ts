@@ -19,7 +19,7 @@ import { consentPage, csrfToken, tokenScope, verifyCsrf, type OAuthParams } from
 import { clientIp, rateLimited } from '@/server/rate-limit'
 import { logActivity } from '@/server/activity'
 import { currentOwner, ownerRouter, param, QUIET } from '@/web/guard'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 import type { McpTokenWire } from '@/admin-shared/wire'
 
 /** These endpoints are called cross-origin by connectors, so they answer preflight. */
@@ -139,7 +139,7 @@ export function mcpAdminRoutes() {
   })
 
   router.post('/api/mcp/tokens', async (c) => {
-    const input = (await c.req.json().catch(() => ({}))) as { name?: unknown; scope?: unknown }
+    const input = (await jsonBody(c)) as { name?: unknown; scope?: unknown }
     const name = typeof input.name === 'string' ? input.name.trim() : ''
     if (!name) return fail(c, 'Name is required', 400)
     // NAMED, both of the narrow ones. Anything else mints a full token, which is the value
@@ -184,6 +184,16 @@ function origin(c: Context): string {
   return url.origin
 }
 
+/**
+ * MCP is switched off, which is the default: the same 404 the door itself gives (`handleMcp`).
+ *
+ * These four endpoints answered 503, and a 5xx is the one status the request log writes to the
+ * error stream. A blog that never turned MCP on logged `[ERROR] GET /api/mcp/authorize 503` for
+ * every crawler that followed the path (2026-12-25). Nothing here is unavailable for a while;
+ * there is nothing here.
+ */
+const mcpOff = (): Response => new Response('MCP is disabled', { status: 404 })
+
 /** The OAuth endpoints. Public by protocol; each has its own gate. */
 export function mcpOAuthRoutes(): Hono {
   const app = new Hono()
@@ -191,7 +201,7 @@ export function mcpOAuthRoutes(): Hono {
   // ----- authorize ------------------------------------------------------------
 
   app.get('/api/mcp/authorize', async (c) => {
-    if (!(await mcpEnabled())) return new Response('MCP is disabled', { status: 503 })
+    if (!(await mcpEnabled())) return mcpOff()
     const url = new URL(c.req.url)
     const { params, method, responseType } = parseParams(url.searchParams)
     const bad = await validate(params, method, responseType)
@@ -222,7 +232,7 @@ export function mcpOAuthRoutes(): Hono {
 
   // The Approve button. Everything is re-checked: never trust that the GET validated.
   app.post('/api/mcp/authorize', async (c) => {
-    if (!(await mcpEnabled())) return new Response('MCP is disabled', { status: 503 })
+    if (!(await mcpEnabled())) return mcpOff()
     const form = await c.req.formData().catch(() => null)
     if (form === null) return new Response('invalid_request', { status: 400 })
 
@@ -277,7 +287,7 @@ export function mcpOAuthRoutes(): Hono {
   }))
 
   app.post('/api/mcp/token', async (c) => {
-    if (!(await mcpEnabled())) return corsJson({ error: 'temporarily_unavailable' }, 503)
+    if (!(await mcpEnabled())) return corsJson({ error: 'mcp_disabled' }, 404)
     if (exchangeLimited(c)) return exchangeRefused()
     const form = await c.req.formData().catch(() => null)
     if (form === null) return corsJson({ error: 'invalid_request' }, 400)
@@ -314,12 +324,12 @@ export function mcpOAuthRoutes(): Hono {
   app.post('/api/mcp/register', async (c) => {
     // Registration is only useful when MCP is on. Refusing otherwise stops a disabled
     // server being used to grow the clients table.
-    if (!(await mcpEnabled())) return corsJson({ error: 'temporarily_unavailable' }, 503)
+    if (!(await mcpEnabled())) return corsJson({ error: 'mcp_disabled' }, 404)
     if (rateLimited(`mcp-register:${clientIp(c)}`, 5)) {
       return corsJson({ error: 'too_many_requests' }, 429)
     }
 
-    const input = (await c.req.json().catch(() => ({}))) as {
+    const input = (await jsonBody(c)) as {
       redirect_uris?: unknown; client_name?: unknown
     }
     const redirectUris = Array.isArray(input.redirect_uris)

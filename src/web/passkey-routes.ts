@@ -16,7 +16,7 @@ import { clientIp } from '@/server/rate-limit'
 import { beginPasskeySignIn, finishPasskeySignIn } from '@/auth/passkey-login'
 import { sessionCookie } from '@/auth/sessions'
 import { landing } from '@/web/auth-http'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 
 /**
  * The RP ID: the name a passkey is bound to, for good (WebAuthn §5.1.4).
@@ -78,7 +78,7 @@ export async function handlePasskeyOptions(c: Context): Promise<Response> {
 export async function handlePasskeySignIn(c: Context): Promise<Response> {
   const settings = await getSettings()
   const s = adminT(settings.language)
-  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
+  const body = (await jsonBody(c)) as Record<string, unknown>
   const clientDataJSON = fromB64url(body.clientDataJSON)
   const authenticatorData = fromB64url(body.authenticatorData)
   const signature = fromB64url(body.signature)

@@ -38,7 +38,7 @@ import { securityHeaders } from '@/web/security-headers'
 import { updatePing } from '@/web/update-ping'
 import { capPublicBodies, capThemeUploads } from '@/web/body-cap'
 import { compression } from '@/runtime/impl/compress'
-import { errorHandler, notFoundHandler, requestLogger } from '@/web/api'
+import { errorHandler, notFoundHandler, requestLogger, wellFormedUrl } from '@/web/api'
 import { contentRoutes } from '@/web/admin/content'
 import { bulkRoutes } from '@/web/admin/content-bulk'
 import { noteRoutes } from '@/web/admin/notes'
@@ -111,6 +111,8 @@ export function createApp(): Hono {
   // Every request is timed and logged here rather than at the end of each handler. A rule
   // kept by remembering it is a rule that a route eventually forgets.
   app.use('*', requestLogger())
+  // Next, so the refusal still gets its line, and before the first middleware that parses the URL.
+  app.use('*', wellFormedUrl())
 
   // ...and the same argument for errors: a handler may throw, and this is the one place
   // that becomes a logged, typed 500.

@@ -38,6 +38,21 @@ export function fail(c: Context, message: string, status = 400): Response {
 }
 
 /**
+ * A JSON body as an object, or `{}` when it is anything else.
+ *
+ * Every reader here wrote `(await c.req.json().catch(() => ({}))) as {…}`, which covers a body
+ * that is not JSON and misses one that is: `null` parses, and the first field read off it threw.
+ * `POST /api/auth/login` with the four bytes `null` was a 500, a stack on the error stream and an
+ * `error` row in the owner's activity log, on twelve public routes (2026-12-25). An array, a
+ * string or a number has no fields to read either, so they are `{}` too and the handler's own
+ * check answers 400.
+ */
+export async function jsonBody(c: Context): Promise<Record<string, unknown>> {
+  const value: unknown = await c.req.json().catch(() => null)
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+}
+
+/**
  * The one place an unhandled error becomes a response.
  *
  * The frozen tree wrapped every handler in its own try/catch, which meant sixty-one copies
@@ -56,9 +71,28 @@ export function fail(c: Context, message: string, status = 400): Response {
  */
 const isApi = (path: string): boolean => path.startsWith('/api/') || path === '/api'
 
+/**
+ * A path as ONE line of log text: a control character is written as the escape it was sent as.
+ *
+ * `c.req.path` is decoded, so `/a%00b` logged a NUL (after which GNU grep reports "Binary file
+ * matches" instead of the lines) and `/x%0a[ERROR] GET / 500 1ms` logged a second line of the
+ * caller's choosing (2026-12-25). C0, DEL, C1 and the two Unicode line separators; everything
+ * else, Vietnamese included, is written as it is.
+ */
+export function logPath(path: string): string {
+  return path.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, (ch) => encodeURIComponent(ch))
+}
+
 export function errorHandler(): (err: Error, c: Context) => Response | Promise<Response> {
   return (err, c) => {
-    const where = `${c.req.method} ${c.req.path}`
+    const where = `${c.req.method} ${logPath(c.req.path)}`
+    // THE CLIENT LEFT, which is not this blog breaking. A body read on a connection that closed
+    // under it throws `AbortError: The connection was closed.`, and the request's own signal is
+    // what tells that apart from a handler that threw: a reader closing the tab while the beacon
+    // is in flight, a scanner hanging up mid-POST. Each one was a stack on the error stream and
+    // an `error` row in the owner's activity log (2026-12-25). Nobody is left to read the
+    // answer; it is a 4xx so the request line stays off the error stream too.
+    if (c.req.raw.signal.aborted) return fail(c, 'Connection closed', 400)
     console.error(`[ERROR] ${where}: ${err.message}\n${err.stack ?? ''}`)
     void logActivityError(where, err.message)
     if (isApi(c.req.path)) return c.json({ error: 'Internal error' }, 500)
@@ -76,6 +110,21 @@ export function errorHandler(): (err: Error, c: Context) => Response | Promise<R
  */
 export function notFoundHandler(): (c: Context) => Response | Promise<Response> {
   return (c) => (isApi(c.req.path) ? c.json({ error: 'Not found' }, 404) : notFoundPage())
+}
+
+/**
+ * A request whose URL cannot be read is refused here, before anything reads it.
+ *
+ * Bun builds `request.url` from the Host header, and a Host that names no host (`ex ample`, an
+ * empty one, a port past 65535) leaves it as the bare path. The first `new URL(c.req.url)` on the
+ * way then threw, and every route answered 500 with a stack on the error stream (2026-12-25).
+ * It is the caller's request that is malformed, so it is a 400 and an ordinary log line.
+ */
+export function wellFormedUrl(): MiddlewareHandler {
+  return async (c, next) => {
+    if (URL.canParse(c.req.url)) return next()
+    return isApi(c.req.path) ? fail(c, 'Bad request', 400) : c.text('Bad request', 400)
+  }
 }
 
 /**
@@ -100,7 +149,7 @@ export function requestLogger(): MiddlewareHandler {
     const start = performance.now()
     await next()
     const ms = Math.round(performance.now() - start)
-    const line = `${c.req.method} ${c.req.path} ${c.res.status} ${ms}ms`
+    const line = `${c.req.method} ${logPath(c.req.path)} ${c.res.status} ${ms}ms`
     if (c.res.status >= 500) console.error(`[ERROR] ${line}`)
     else console.log(line)
   }

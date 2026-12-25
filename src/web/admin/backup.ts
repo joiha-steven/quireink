@@ -24,7 +24,7 @@ import { saveSettings } from '@/content/settings-save'
 import { offsiteTest } from '@/server/backup-offsite'
 import { buildExportZip, exportName } from '@/server/export-md'
 import { logActivity } from '@/server/activity'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 import { ownerRouter, QUIET } from '@/web/guard'
 import type { Context } from 'hono'
 import type { BackupListWire } from '@/admin-shared/wire'
@@ -137,7 +137,7 @@ export function backupRoutes() {
   })
 
   router.post('/api/backup/delete', async (c) => {
-    const { name } = (await c.req.json().catch(() => ({}))) as { name?: string }
+    const { name } = (await jsonBody(c)) as { name?: string }
     if (!name || !(await deleteSnapshot(name))) return fail(c, 'Unknown snapshot', 400)
     logActivity('backup.delete', name)
     return json({ deleted: name })
@@ -170,7 +170,7 @@ export function backupRoutes() {
    * other is an archive with one way in, and the second way in is the whole reason there are two.
    */
   router.post('/api/backup/keys', async (c) => {
-    const { passphrase } = (await c.req.json().catch(() => ({}))) as { passphrase?: string }
+    const { passphrase } = (await jsonBody(c)) as { passphrase?: string }
     if (typeof passphrase !== 'string' || passphrase.trim().length < 12) {
       return fail(c, 'The passphrase needs at least 12 characters', 400)
     }

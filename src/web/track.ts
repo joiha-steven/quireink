@@ -14,6 +14,7 @@ import type { Context } from 'hono'
 import { isCountableVisit } from '@/analytics/exclude'
 import { recordScroll, recordView } from '@/analytics/record'
 import { clientCountry, clientIp, rateLimited } from '@/server/rate-limit'
+import { jsonBody } from '@/web/api'
 
 /**
  * Generous enough that a real reader never trips it (one view plus one depth sample per
@@ -60,7 +61,7 @@ export async function handleTrack(c: Context): Promise<Response> {
     // further: the owner and the box are not readers.
     if (!isCountableVisit(c, ip)) return c.body(null, 204)
 
-    const body = (await c.req.json().catch(() => ({}))) as Payload
+    const body = (await jsonBody(c)) as Payload
     const path = typeof body.path === 'string' ? body.path : ''
     if (!path) return c.body(null, 204)
 

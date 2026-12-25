@@ -33,12 +33,12 @@ import { purgeEdge } from '@/server/edge-cache'
 import { clearCache } from '@/server/cache'
 import { clearActivity, getActivity, logActivity, type ActivityAction } from '@/server/activity'
 import { logThemeChoice } from '@/content/theme-choice-log'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 import { ownerRouter, param } from '@/web/guard'
 import { siteZone } from '@/analytics/types'
 
 const body = async <T>(c: Context): Promise<Partial<T>> =>
-  (await c.req.json().catch(() => ({}))) as Partial<T>
+  (await jsonBody(c)) as Partial<T>
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string') : []
