@@ -9,7 +9,7 @@
 // Split from `inline.ts` at the 400-line ceiling. The seam is a fair one: everything here is
 // notation this blog invented, and everything left there is Markdown.
 
-import { INK_SYNTAX_SOURCE, RING_SYNTAX_SOURCE, UNDER_SYNTAX_SOURCE } from '@/pen/grammar'
+import { INK_SYNTAX_SOURCE, PEN_MARK, RING_SYNTAX_SOURCE, UNDER_SYNTAX_SOURCE, lastPenCloser } from '@/pen/grammar'
 import { matchMathAtPos, type MathDelim } from './math-syntax'
 
 const PEN = {
@@ -20,10 +20,19 @@ const PEN = {
 
 export type PenKind = 'ink' | 'underline' | 'ring'
 
-/** A gesture at `pos`: what it is, the colour it names, its source, and the words inside. */
+/** Where each gesture's last possible closer is in one text, found once and kept by the caller. */
+export type PenEnds = Partial<Record<PenKind, number>>
+
+/**
+ * A gesture at `pos`: what it is, the colour it names, its source, and the words inside.
+ * `ends` belongs to the text being read: an opener with no closer left is refused before the
+ * pattern is run, which is the reason on `lastPenCloser`.
+ */
 export function penAt(
-  kind: PenKind, text: string, pos: number,
+  kind: PenKind, text: string, pos: number, ends: PenEnds = {},
 ): { ink?: string; raw: string; inner: string; length: number } | null {
+  const last = (ends[kind] ??= lastPenCloser(text, PEN_MARK[kind]))
+  if (last < pos + 3) return null
   const m = PEN[kind].exec(text.slice(pos))
   if (!m) return null
   return { ink: m[2], raw: m[0], inner: m[1] ?? '', length: m[0].length }

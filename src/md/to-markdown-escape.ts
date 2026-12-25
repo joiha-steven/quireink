@@ -11,7 +11,7 @@
 
 import type { Inline } from './ast'
 import { entityStarts } from './entity'
-import { INK_SYNTAX_GLOBAL, RING_SYNTAX_GLOBAL, UNDER_SYNTAX_GLOBAL } from '@/pen/grammar'
+import { INK_SYNTAX_GLOBAL, RING_SYNTAX_GLOBAL, UNDER_SYNTAX_GLOBAL, lastPenCloser } from '@/pen/grammar'
 import { labelText, loneBrackets } from './label'
 import { MATH_SYNTAX_SOURCE } from './math-syntax'
 import { parseInline } from './inline'
@@ -33,9 +33,14 @@ import { parseInline } from './inline'
  */
 export function penOpeners(text: string): Set<number> {
   const at = new Set<number>()
-  for (const re of [INK_SYNTAX_GLOBAL, UNDER_SYNTAX_GLOBAL, RING_SYNTAX_GLOBAL]) {
+  for (const [re, mark] of [[INK_SYNTAX_GLOBAL, '='], [UNDER_SYNTAX_GLOBAL, '+'], [RING_SYNTAX_GLOBAL, '@']] as const) {
+    // Nothing opens past the last pair that could close (`lastPenCloser` has the measurement),
+    // so the search stops there instead of reading to the end once per opener.
+    const last = lastPenCloser(text, mark)
+    if (last === -1) continue
+    const reach = text.slice(0, last + 2)
     re.lastIndex = 0
-    for (let m = re.exec(text); m !== null; m = re.exec(text)) at.add(m.index)
+    for (let m = re.exec(reach); m !== null; m = re.exec(reach)) at.add(m.index)
   }
   return at
 }
@@ -166,7 +171,14 @@ const BRACKET_REF: Record<string, string> = { '[': '&#91;', ']': '&#93;' }
  * `&#91;` on the way out. A private-use character, so the rule that puts `[^1]` and `[!NOTE]`
  * back can tell a bracket this file wrote from a `&#91;` the author typed, which is theirs.
  */
-const OPEN_BRACKET = '\uE05B'
+const OPEN_BRACKET = 0xe05b
+
+/** The first private-use character from `OPEN_BRACKET` on that this text does not hold. */
+function unusedMark(value: string): string {
+  let code = OPEN_BRACKET
+  while (value.includes(String.fromCharCode(code))) code++
+  return String.fromCharCode(code)
+}
 
 /**
  * A line indented four columns or more is an indented code block, so its first whitespace
@@ -218,18 +230,21 @@ export function escapeText(value: string, atLineStart: boolean): string {
   const entities = entityStarts(value)
   const dollars = dollarOpeners(value)
   const strike = strikeForms(value)
+  // Only the second spelling needs the stand-in, and it is one the text is known not to hold:
+  // a fixed U+E05B, swapped on every run, published a pasted icon-font glyph as `[`.
+  const openBracket = strict ? unusedMark(value) : ''
   let out = ''
   for (let i = 0; i < value.length; i++) {
     const marked = strokes.has(i) || entities.has(i) || dollars.has(i)
     if (marked) out += '\\'
     const ch = value[i]!
     if (labelMarks !== null && (ch === '[' || ch === ']')) {
-      out += labelMarks.lone.has(labelMarks.seen++) ? (strict ? (ch === '[' ? OPEN_BRACKET : BRACKET_REF[ch]!) : `\\${ch}`) : ch
+      out += labelMarks.lone.has(labelMarks.seen++) ? (strict ? (ch === '[' ? openBracket : BRACKET_REF[ch]!) : `\\${ch}`) : ch
       continue
     }
     if (strict) {
       const twin = (ch === '=' || ch === '+' || ch === '@') && (value[i - 1] === ch || value[i + 1] === ch)
-      if (ch === '[') { out += OPEN_BRACKET; continue }
+      if (ch === '[') { out += openBracket; continue }
       if ((ch === '$' || ch === '~' || twin) && !marked) { out += `\\${ch}`; continue }
     }
     out += /[\\`*_[<]/.test(ch) || (strike && ch === '~') ? `\\${ch}` : ch
@@ -286,6 +301,7 @@ export function escapeText(value: string, atLineStart: boolean): string {
   // the letters. The repair is `ReaderSyntax.ts`'s, and it is the smallest one that is true:
   // un-escape the two COMPLETE shapes the renderer treats as syntax. A lone `\[`, a half
   // written `\[^` — still escaped.
-  return out.replace(/(?:\\\[|\uE05B)\^([^\][\\]+)\]/g, '[^$1]').replace(/(?:\\\[|\uE05B)!([^\][\\]+)\]/g, '[!$1]')
-    .replaceAll(OPEN_BRACKET, BRACKET_REF['[']!)
+  if (!strict) return out.replace(/\\\[\^([^\][\\]+)\]/g, '[^$1]').replace(/\\\[!([^\][\\]+)\]/g, '[!$1]')
+  return out.replace(new RegExp(`(?:\\\\\\[|${openBracket})([\\^!])([^\\][\\\\${openBracket}]+)\\]`, 'g'), '[$1$2]')
+    .replaceAll(openBracket, BRACKET_REF['[']!)
 }

@@ -112,14 +112,19 @@ function inlineToMarkdown(nodes: Inline[], atLineStart = true): string {
   return out
 }
 
-/** The notation in a run, in order: each formula with its TeX, each stroke with what it covers. */
-function notation(nodes: readonly Inline[]): string {
+/**
+ * The notation in a run, in order: each formula with its TeX, each stroke with the notation
+ * and the words it covers, so a stroke that comes back shorter than it was drawn is seen:
+ * `wC++w` underlined was written `++wC++w++` and reopened with the line under `wC` alone.
+ */
+function notation(nodes: readonly Inline[], inStroke = false): string {
   let out = ''
   for (const node of nodes) {
-    if (node.type === 'math') out += `{${node.value}}`
-    else if (node.type === 'ink' || node.type === 'underline' || node.type === 'ring' || node.type === 'strike') out += `${node.type}(${notation(node.children)})`
-    else if (node.type === 'image') out += notation(node.alt)
-    else out += notation(inlineChildren(node))
+    if (node.type === 'text') out += inStroke ? node.value : ''
+    else if (node.type === 'math') out += `{${node.value}}`
+    else if (node.type === 'ink' || node.type === 'underline' || node.type === 'ring' || node.type === 'strike') out += `${node.type}(${notation(node.children, true)})`
+    else if (node.type === 'image') out += notation(node.alt, inStroke)
+    else out += notation(inlineChildren(node), inStroke)
   }
   return out
 }

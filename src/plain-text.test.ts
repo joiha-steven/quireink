@@ -19,6 +19,13 @@ describe('toPlainText, where it read the source and the page disagreed', () => {
     expect(toPlainText('## Title ##\n\n> quoted\n> > twice')).toBe('Title quoted twice')
   })
 
+  it('still drops a quote or a heading marker inside a list item, however deep', () => {
+    expect(toPlainText('10. Mười\n\n    > trích dẫn\n\nHết')).toBe('Mười trích dẫn Hết')
+    expect(toPlainText('- a\n  - b\n\n    > sâu')).toBe('a b sâu')
+    expect(toPlainText('- a\n\n    # Head in item')).toBe('a Head in item')
+    expect(toPlainText('> - > x')).toBe('- x')
+  })
+
   it('keeps an underscore inside a word', () => {
     expect(toPlainText('snake_case_name and _emphasis_ and __init__')).toBe('snake_case_name and emphasis and init')
   })

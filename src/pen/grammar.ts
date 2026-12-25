@@ -164,3 +164,27 @@ export const RING_SYNTAX_SOURCE = `${RING}(?:#(${INKS.join('|')})\\b)?`
 export const RING_SYNTAX_CONTENT_LAST = `${RING}(?:#(?:${INKS.join('|')})\\b)?`
 export const RING_SYNTAX_GLOBAL = new RegExp(RING_SYNTAX_SOURCE, 'g')
 
+/** The character each gesture is fenced with, doubled. */
+export const PEN_MARK = { ink: '=', underline: '+', ring: '@' } as const
+
+/**
+ * Where the LAST pair that could close a gesture starts, or -1: a pair with a character
+ * before it that is neither whitespace nor the mark, and no third mark after it. The closing
+ * half of the three patterns above, read backwards from the end.
+ *
+ * ⚠️ AN OPENER PAST THIS POINT CANNOT MATCH, AND TRYING IS WHAT MADE A PARAGRAPH QUADRATIC.
+ * `==c` opens a highlight, and with nothing to close it the pattern read to the end of the
+ * text before giving up, once per opener: `a == b ==c ` repeated to 88 KB took 415 ms to
+ * parse and as long again to save (2026-12-25). An opener at `pos` needs a closer at
+ * `pos + 3` or later, and one that has it always matches, so asking this first costs one
+ * backward scan per text and changes no answer.
+ */
+export function lastPenCloser(text: string, mark: '=' | '+' | '@'): number {
+  const pair = mark + mark
+  for (let at = text.lastIndexOf(pair); at > 0; at = text.lastIndexOf(pair, at - 1)) {
+    const before = text[at - 1]!
+    if (text[at + 2] !== mark && before !== mark && !/\s/.test(before)) return at
+  }
+  return -1
+}
+

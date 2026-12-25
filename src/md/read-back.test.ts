@@ -97,6 +97,21 @@ describe('prose that spells a pen stroke', () => {
     expect(typed('$$$$ &#91;!NOTE] $$')).toBe('$$$$ &#91;!NOTE] $$')
   })
 
+  it('keeps a private-use character the writer pasted, in either spelling', () => {
+    // U+E05B stood in for a bracket while a run was written the second way, and was turned
+    // into `&#91;` on every run: an icon-font glyph pasted into a post published as `[`.
+    expect(typed('icon \uE05B here')).toBe('icon \uE05B here')
+    expect(typed('$$$$ \uE05B [x] $$')).toBe('$$$$ \uE05B [x] $$')
+    expect(typed('$$$$ \uE05B^1] \uE05C $$')).toBe('$$$$ \uE05B^1] \uE05C $$')
+  })
+
+  it('keeps a stroke over words that hold its own mark', () => {
+    for (const [type, word] of [['underline', 'wC++w'], ['ink', 'a==b'], ['ring', 'x@@y']] as const) {
+      const saved = toMarkdown(doc(text('see '), { type, raw: '', children: [text(word)] }, text(' now')))
+      expect(reopened(saved)).toBe(`see {${type}:${word}} now`)
+    }
+  })
+
   it('and the counter-test: prose that pairs with nothing keeps no backslash', () => {
     expect(toMarkdown(doc(text('x == y and C++ costs $5, see [1]')))).toBe('x == y and C++ costs $5, see \\[1]\n')
     expect(toMarkdown(doc(text('i++ then'), BREAK, text('j++ too')))).toBe('i++ then\\\nj++ too\n')

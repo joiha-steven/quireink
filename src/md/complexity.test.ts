@@ -115,6 +115,32 @@ describe('a hostile document still has a bounded cost', () => {
     }
   })
 
+  it('saves a paragraph of unclosed pen openers in time that grows with its length', () => {
+    // `==c` opens a highlight and nothing in the paragraph can close one, so every opener read
+    // to the end of the text: 44, 137 and 415 ms to save 22, 44 and 88 KB, and as long again
+    // to draw the page. The save reads its own output back, which doubled it.
+    const save = (kb: number): number => {
+      const value = 'a == b ==c '.repeat(Math.round(kb * 1000 / 11))
+      const doc = parse('x')
+      doc.children = [{ type: 'paragraph', children: [{ type: 'text', value }] }]
+      const started = performance.now()
+      const saved = toMarkdown(doc)
+      render(saved)
+      const took = performance.now() - started
+      expect(saved.trim()).toBe(value.trim())
+      return took
+    }
+    save(11)
+    const small = Math.max(save(22), 1)
+    expect(save(88) / small).toBeLessThan(10)
+    for (const pair of ['++', '@@']) {
+      const value = `a ${pair} b ${pair}c `.repeat(8000)
+      const started = performance.now()
+      parse(value)
+      expect(performance.now() - started).toBeLessThan(250)
+    }
+  })
+
   it('a long post of prose with citations renders after a save as it did before one', () => {
     // The ordinary shape that was quadratic: a save writes `[1]` as `\\[1]`, an opener of display
     // maths with no closer, and each one scanned to the end of its block. 81 KB of prose took

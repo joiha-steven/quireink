@@ -19,6 +19,9 @@ const stripTex = (tex: string) =>
 const LINK_DEFINITION = /^[ \t]{0,3}\[([^\]^\n][^\]\n]*)\]:[ \t]*\S+.*$/gm
 
 const WORD_CHAR = /[\p{L}\p{N}]/u
+const HEAD = String.raw`[ \t]*(?:(?:[-+*]|\d{1,9}[.)])[ \t]+|>[ \t]?)`
+const LINE_HEAD = new RegExp(`^${HEAD}+`, 'gm')
+const HEADING_AT_HEAD = new RegExp(String.raw`^(${HEAD}*)#{1,6}(?=[ \t]|$)(.*)$`, 'gm')
 
 /** A heading's text without its closing run of `#`, which needs a space in front to be one. */
 function withoutClosingHashes(rest: string): string {
@@ -166,8 +169,11 @@ function plain(markdown: string, old: boolean): string {
     // and "a -> b" as "a - b", in the excerpt, the meta description, the OG card and the RSS
     // summary — and no save repaired it, because none of the three is escaped mid-line.
     .replace(/[#>]/g, (mark) => (old ? ' ' : mark))
-    .replace(/^([ \t]{0,3}(?:>[ \t]?)*)#{1,6}(?=[ \t]|$)(.*)$/gm, (all, head: string, rest: string) => (old ? all : head + withoutClosingHashes(rest)))
-    .replace(/^[ \t]{0,3}(?:>[ \t]?)+/gm, (all) => (old ? all : ''))
+    // The head of a line is whatever stands before its words: indentation of any depth, list
+    // markers and quote marks in any order. Counting columns here (three at most) left the
+    // `>` of a quote inside a list item in the summary, which is indented four or more.
+    .replace(HEADING_AT_HEAD, (all, head: string, rest: string) => (old ? all : head + withoutClosingHashes(rest)))
+    .replace(LINE_HEAD, (all) => (old ? all : all.replace(/>/g, ' ')))
     .replace(/[*`~]/g, ' ')
     .replace(/_/g, (underscore, at: number, all: string) =>
       !old && WORD_CHAR.test(all[at - 1] ?? '') && WORD_CHAR.test(all[at + 1] ?? '') ? underscore : ' ')
