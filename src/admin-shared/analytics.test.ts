@@ -5,6 +5,49 @@
 import { describe, expect, it } from 'bun:test'
 import { flag, formatDuration, trendOf } from '@/admin-shared/analytics'
 import { LANG_CODES } from '@/locales/langs'
+import type { SiteLang } from '@/types'
+
+// What every language prints for 59 seconds, two minutes, and a minute and 52 seconds. These are
+// the words `Intl.DurationFormat` gave on the production runtime (Bun on Linux, ICU 75.1 and
+// 79.1) when they were written down in `locales/admin/`; a Mac's ICU 78.1 gave "1ph 52gi" for
+// the Vietnamese and different words in five more languages, on the same commit.
+const DWELL: Record<SiteLang, [string, string, string]> = {
+  en: ['59s', '2m', '1m 52s'],
+  vi: ['59 giây', '2 phút', '1 phút 52 giây'],
+  de: ['59 Sek.', '2 Min.', '1 Min., 52 Sek.'],
+  ja: ['59s', '2m', '1m52s'],
+  zh: ['59秒', '2分钟', '1分钟52秒'],
+  ko: ['59초', '2분', '1분 52초'],
+  fr: ['59s', '2min', '1min 52s'],
+  es: ['59s', '2min', '1min 52s'],
+  pt: ['59 s', '2 min', '1 min 52 s'],
+  it: ['59s', '2min', '1min 52s'],
+  ru: ['59 с', '2 мин', '1 мин 52 с'],
+}
+
+const dwellOf = (lang: SiteLang): string[] => [59_000, 120_000, 112_000].map((ms) => formatDuration(ms, lang))
+
+// FIRST in the file on purpose: a formatter built from `Intl` is kept per language, so this has
+// to run before anything else asks for one, or it would test the keeper rather than the source.
+describe('the dwell-time words belong to the repository, not to the machine', () => {
+  it('prints the same words whatever the host ICU would answer', () => {
+    const intl = Intl as unknown as Record<string, unknown>
+    const kept = { duration: intl.DurationFormat, number: intl.NumberFormat }
+    class Drift { format(): string { return 'drift' } }
+    intl.DurationFormat = Drift
+    intl.NumberFormat = Drift
+    try {
+      for (const lang of LANG_CODES) expect([lang, ...dwellOf(lang)]).toEqual([lang, ...DWELL[lang]])
+    } finally {
+      intl.DurationFormat = kept.duration
+      intl.NumberFormat = kept.number
+    }
+  })
+
+  it('says all eleven languages exactly', () => {
+    for (const lang of LANG_CODES) expect([lang, ...dwellOf(lang)]).toEqual([lang, ...DWELL[lang]])
+  })
+})
 
 describe('the flag beside a country', () => {
   it('turns a two-letter code into regional indicators', () => {
