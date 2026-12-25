@@ -20,10 +20,16 @@ const KINDS: readonly Kind[] = ['content', 'analytics']
  * the settings row a language pick on the setup screen makes, the salts minted on first use, the
  * activity and sessions of nobody, the update check, the replay guard, and readers visiting a
  * blog with nothing on it. The ledgers are not here: they are compared, never replaced.
+ *
+ * A visit includes what a stranger can leave with no setting switched on: a notebook code
+ * (`reader_keys`, and marks under it) and a webmention naming any path. Left out of this list, one
+ * `POST /api/pen/code` from anybody made the blog "not empty" and every backup was refused, with
+ * no way back for an owner who has no shell (2026-12-25).
  */
 const FRESH_TABLES: ReadonlySet<string> = new Set([
   'settings', 'server_secrets', 'activity_log', 'sessions', 'update_check', 'mcp_used_codes',
   'render_cache', 'body_cache', 'analytics_events', 'analytics_scroll',
+  'reader_keys', 'reader_marks', 'webmentions',
 ])
 
 const live = (kind: Kind): Connection => (kind === 'content' ? db() : analyticsDb())

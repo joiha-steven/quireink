@@ -1505,6 +1505,7 @@ const en = {
   setupRestoreNeedsKey: 'This backup is encrypted. Give the key from its key file, or its passphrase.',
   setupRestoreWrongKey: 'That key or passphrase does not open this backup.',
   setupRestoreBad: 'That file is not a Quire Ink backup, or it is damaged or cut short. Nothing was kept.',
+  setupRestoreTwoAccounts: 'That backup holds more than one account, and a blog has one. Nothing was kept. On the old blog, `bun run user list` names them; see “Starting a new blog from a backup” in docs/backups.md.',
   setupRestoreFailed: 'The backup could not be loaded, and nothing was kept: {why}',
   setupRestoreBusy: 'A backup is being loaded into this blog right now.',
   setupRestoreSending: 'Sending the backup: {percent}%',

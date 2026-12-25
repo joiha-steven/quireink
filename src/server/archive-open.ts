@@ -132,7 +132,15 @@ export function parseManifest(text: string): Manifest {
   for (const kind of ['content', 'analytics']) {
     const section = raw.databases[kind]
     if (!isRecord(section) || !strings(section.ledger) || !Array.isArray(section.tables)) throw new ArchiveFault('bad-manifest')
+    // Each table once. The loader asks the live schema about every entry before it reads a row,
+    // and a manifest naming `users` 60,000 times kept the one thread busy for 23 seconds, then
+    // loaded as if nothing were odd about it (2026-12-25).
+    const named = new Set<string>()
     for (const t of section.tables) {
+      if (isRecord(t) && typeof t.name === 'string') {
+        if (named.has(t.name)) throw new ArchiveFault('bad-manifest')
+        named.add(t.name)
+      }
       if (!isRecord(t) || typeof t.name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(t.name)
         || !strings(t.columns) || typeof t.rows !== 'number' || typeof t.sha256 !== 'string') {
         throw new ArchiveFault('bad-manifest')
