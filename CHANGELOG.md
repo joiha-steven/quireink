@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- **One address could stop the whole blog.** Asking for a share card whose bottom line is a
+  single letter, for example `/og?title=a&site=a`, sent the drawing code into a loop it never
+  left. The blog then answered nothing at all, to anyone, until it was restarted, and no sign-in
+  was needed to do it. A blog whose own name is one letter did this to itself the first time a
+  page without a date was shared. The card is drawn now, in the usual fraction of a second.
+
 - **Words typed as plain text stay words after a save.** A few things typed as ordinary prose
   were saved in a form that read back as a formula or a pen stroke, so the page showed maths or
   a highlight where the words had been: a bracket with a backslash such as `[a-z\]`, a row of
