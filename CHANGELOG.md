@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- **One address could stop the whole blog.** Asking for a share card whose bottom line is a
+  single letter, for example `/og?title=a&site=a`, sent the drawing code into a loop it never
+  left. The blog then answered nothing at all, to anyone, until it was restarted, and no sign-in
+  was needed to do it. A blog whose own name is one letter did this to itself the first time a
+  page without a date was shared. The card is drawn now, in the usual fraction of a second.
+
 - **Start from a backup cannot be blocked by a visitor.** On a blog nobody had claimed yet, one
   notebook code or one webmention from a stranger made every later load answer "not empty", with
   no screen to clear it. What a visitor leaves there is replaced by the archive, as a pageview

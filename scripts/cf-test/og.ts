@@ -21,6 +21,13 @@ export async function ogCardRendersHere(): Promise<void> {
   const width = view.getUint32(16)
   const height = view.getUint32(20)
   if (width < OG_SIZE.width || height < OG_SIZE.height) throw new Error(`the card is ${width}x${height}`)
+  // The card whose foot is one letter (2026-12-25). On Bun it never came back; the same tree goes
+  // to the same satori here, where it would have run until the platform's CPU limit ended it.
+  // `src/render/og-card-hang.test.ts` holds the clock; this holds that workerd draws it at all.
+  for (const card of [{ title: 'a', site: 'a' }, { title: 'a', date: '7' }, { title: 'A title', site: 'я' }]) {
+    const one = await renderOgCard(card)
+    if (!PNG.every((b, i) => one[i] === b)) throw new Error(`the card ${JSON.stringify(card)} is not a PNG`)
+  }
 }
 
 /**
