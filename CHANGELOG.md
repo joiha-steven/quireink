@@ -9,8 +9,13 @@
   no screen to clear it. What a visitor leaves there is replaced by the archive, as a pageview
   already was.
 
-- **A backup holding two accounts is refused.** It used to load, and the second account could
-  sign in with its own password while no screen listed it. A blog has one account.
+- **A backup holding two accounts is refused, and says so.** It used to load, and the second
+  account could sign in with its own password while no screen listed it. A blog has one account.
+  A blog begun before 2.2.8 could hold a second one; its backup restores with
+  `scripts/restore.ts`.
+
+- **A webmention checked late cannot change another one.** A check still waiting on a slow site
+  while a backup was loaded could rewrite the quote of a restored mention that had its number.
 
 - **A damaged backup is called a damaged backup.** Several kinds of broken archive answered
   "server error", some with the server's upload folder in the message. They answer as a wrong

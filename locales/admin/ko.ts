@@ -1505,6 +1505,7 @@ const ko = {
   setupRestoreNeedsKey: '이 백업은 암호화되어 있습니다. 키 파일의 키 또는 암호 문구를 입력하세요.',
   setupRestoreWrongKey: '그 키나 암호 문구로는 이 백업을 열 수 없습니다.',
   setupRestoreBad: '그 파일은 Quire Ink 백업이 아니거나, 손상되었거나 잘렸습니다. 아무것도 남기지 않았습니다.',
+  setupRestoreTwoAccounts: '그 백업에는 계정이 둘 이상 들어 있는데, 블로그의 계정은 하나입니다. 아무것도 남기지 않았습니다. 이전 블로그에서 `bun run user list`를 실행하면 계정이 나옵니다. docs/backups.md의 “Starting a new blog from a backup”을 보세요.',
   setupRestoreFailed: '백업을 불러오지 못했고, 아무것도 남기지 않았습니다: {why}',
   setupRestoreBusy: '지금 이 블로그에 백업을 불러오는 중입니다.',
   setupRestoreSending: '백업을 보내는 중: {percent}%',

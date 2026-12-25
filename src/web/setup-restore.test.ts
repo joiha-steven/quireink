@@ -23,6 +23,7 @@ import { tarEntries, tarStream, type TarEntry } from '@/server/tar'
 import { resetLimits } from '@/server/rate-limit'
 import { resetSetupToken, setupToken } from '@/server/setup-token'
 import { holdingForClaim, loadBackupIntoEmptyBlog } from '@/server/load-backup'
+import { adminT } from '@/i18n/admin-i18n'
 
 const ROOT = join(process.cwd(), '.tmp/test-setup-restore')
 const PASS = 'a passphrase somebody would actually type'
@@ -319,6 +320,11 @@ describe('an archive with more in it than one owner\'s blog', () => {
     ])
     const res = await load(two)
     expect(res.status).toBe(422)
+    // Its own sentence: a blog from before the one-account guard can hold two, and its owner's
+    // real backup must not be told it is "not a backup, or damaged".
+    const page = await res.text()
+    expect(page).toContain(adminT('en').setupRestoreTwoAccounts)
+    expect(page).not.toContain(adminT('en').setupRestoreBad)
     expect(noUsersYet()).toBe(true)
     expect(count('posts')).toBe(0)
     expect(existsSync(join(process.env.STORAGE_LOCAL_DIR!, 'media', 'photo.webp'))).toBe(false)
@@ -363,14 +369,23 @@ describe('an archive that is wrong is said to be wrong, not the server', () => {
       await retabled('content/users.jsonl', (lines) => [usersColumn(lines[0]!, 'password_hash', null)]),
       await retabled('content/users.jsonl', () => ['{{{']),
       await retabled('content/users.jsonl', (lines) => [JSON.stringify((JSON.parse(lines[0]!) as unknown[]).slice(1))]),
+      // What SQLite itself says of a value: `datatype mismatch` for text in an integer key, and
+      // the store's own refusal of a value that is no column value (an object, an array).
+      await retabled('content/users.jsonl', (lines) => [usersColumn(lines[0]!, 'id', 'abc')]),
+      await retabled('content/users.jsonl', (lines) => [usersColumn(lines[0]!, 'username', { a: 1 })]),
+      await retabled('content/users.jsonl', (lines) => [usersColumn(lines[0]!, 'username', [1, 2])]),
+      await retabled('content/users.jsonl', (lines) => [usersColumn(lines[0]!, 'id', { $b64: 'AAEC' })]),
+      await retabled('content/users.jsonl', (lines) => [JSON.stringify([...(JSON.parse(lines[0]!) as unknown[]), 1, 2])]),
+      await retabled('content/users.jsonl', (lines) => [usersColumn(lines[0]!, 'id', 1e300)]),
+      await retabled('content/users.jsonl', () => ['7']),
       withEntry('uploads/private/kept-apart', 'x'),
       withEntry('uploads/media/photo.webp/inside', 'x'),
     ]
-    for (const archive of cases) {
+    for (const [at, archive] of cases.entries()) {
       freshInstall()
       const res = await load(archive)
       const page = await res.text()
-      expect(res.status).toBe(422)
+      expect(`case ${at}: ${res.status}`).toBe(`case ${at}: 422`)
       // The server's own paths are nobody's business on a screen a setup code opens.
       expect(page).not.toContain(process.env.STORAGE_LOCAL_DIR!)
       expect(noUsersYet()).toBe(true)

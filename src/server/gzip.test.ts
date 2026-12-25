@@ -5,6 +5,12 @@ import { gunzipStage, gzipStage } from '@/server/gzip'
 
 const MiB = 1024 * 1024
 
+/** `work`, or a plain failure after `ms`: a stage that never settles must turn a test red, not hang it. */
+const within = <T>(ms: number, work: Promise<T>): Promise<T> => Promise.race([
+  work,
+  new Promise<never>((_, fail) => setTimeout(() => fail(new Error(`still waiting after ${ms} ms`)), ms)),
+])
+
 describe('the gunzip stage', () => {
   it('does not hold what one chunk inflates to: 256 MiB arriving as one 260 KB chunk, read slowly', async () => {
     // Half a megabyte of gzip is one read off a socket, and it was inflated whole into the stage's
@@ -41,7 +47,7 @@ describe('the gunzip stage', () => {
     await reader.cancel()
 
     const damaged = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(gzipSync(text).subarray(0, 400)); c.close() } })
-    expect(new Response(damaged.pipeThrough(gunzipStage())).arrayBuffer()).rejects.toThrow()
+    await expect(within(5_000, new Response(damaged.pipeThrough(gunzipStage())).arrayBuffer())).rejects.toThrow(/unexpected end of file/)
   }, 30_000)
 })
 
@@ -56,6 +62,6 @@ describe('a source that fails half-way', () => {
     })
     const reader = source.pipeThrough(gunzipStage()).getReader()
     const read = (async () => { for (;;) if ((await reader.read()).done) return 'ended' })()
-    expect(read).rejects.toThrow('the client went away')
+    await expect(within(2_000, read)).rejects.toThrow('the client went away')
   }, 5_000)
 })

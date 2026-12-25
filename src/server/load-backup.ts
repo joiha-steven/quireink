@@ -94,7 +94,11 @@ async function bytesOf(body: AsyncIterable<Uint8Array>, size: number, pathname: 
 function archivesFault(error: unknown, what: string): unknown {
   if (error instanceof ArchiveFault || error instanceof LoadRefusal) return error
   const { message = '', code = '' } = error as { message?: string; code?: string }
-  const archives = error instanceof SyntaxError || /^rows: | constraint failed|^Invalid blob path/.test(message)
+  // What SQLite says of a VALUE, by its code and not its wording: a constraint, text where an
+  // integer key goes (`datatype mismatch` matched no pattern and was a 500), a value too big, a
+  // bind out of range; and a value the driver will not bind at all.
+  const row = /^SQLITE_(CONSTRAINT|MISMATCH|TOOBIG|RANGE)/.test(code) || error instanceof TypeError || error instanceof RangeError
+  const archives = row || error instanceof SyntaxError || /^rows: | constraint failed|^Invalid blob path/.test(message)
     || ['ENOTDIR', 'EISDIR', 'ENAMETOOLONG', 'ERR_INVALID_ARG_VALUE'].includes(code)
   return archives ? new ArchiveFault(`unloadable: ${what}: ${message}`) : error
 }
