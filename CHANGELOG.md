@@ -4,15 +4,12 @@
 
 ### Fixed
 
-## Unreleased
-
-### Fixed
-
 - **One address could stop the whole blog.** Asking for a share card whose bottom line is a
   single letter, for example `/og?title=a&site=a`, sent the drawing code into a loop it never
   left. The blog then answered nothing at all, to anyone, until it was restarted, and no sign-in
   was needed to do it. A blog whose own name is one letter did this to itself the first time a
   page without a date was shared. The card is drawn now, in the usual fraction of a second.
+
 - **A request that makes no sense is refused, not answered with a server error.** A sign-in,
   comment, subscribe or setup request whose body was the JSON word `null` got a 500, and so did
   any request with a Host header that is not a host name. Both get a 400 now, on every route.
