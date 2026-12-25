@@ -1,6 +1,10 @@
 # CHANGELOG
 
-## Unreleased
+## 2026-12-25 · Quire Ink 2.2.24
+
+A release of fixes only, with no new feature. Every part added since September was audited, and
+a running blog was sent some 53,000 requests that make no sense; the worst of what turned up let
+one address stop a whole blog. Upgrading is the usual pull and restart, with no migration.
 
 ### Fixed
 

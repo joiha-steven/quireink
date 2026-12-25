@@ -5,7 +5,7 @@
   <img src="docs/brand/wordmark-light.svg" alt="quireINK" width="360">
 </picture>
 
-`2.2.23`
+`2.2.24`
 
 **A self-hosted blog that an AI agent can run for you.**
 Your posts are stored in two SQLite files on your own disk and served by one small process. No cloud account needed.
