@@ -1506,6 +1506,7 @@ const pt = {
   setupRestoreNeedsKey: 'Este backup está criptografado. Informe a chave do arquivo de chave, ou a frase-senha.',
   setupRestoreWrongKey: 'Essa chave ou frase-senha não abre este backup.',
   setupRestoreBad: 'Esse arquivo não é um backup do Quire Ink, ou está danificado ou cortado. Nada foi mantido.',
+  setupRestoreTwoAccounts: 'Esse backup contém mais de uma conta, e um blog tem uma. Nada foi mantido. No blog antigo, `bun run user list` mostra quais são; veja “Starting a new blog from a backup” em docs/backups.md.',
   setupRestoreFailed: 'Não foi possível carregar o backup, e nada foi mantido: {why}',
   setupRestoreBusy: 'Um backup está sendo carregado neste blog agora.',
   setupRestoreSending: 'Enviando o backup: {percent}%',

@@ -1505,6 +1505,7 @@ const fr = {
   setupRestoreNeedsKey: 'Cette sauvegarde est chiffrée. Donnez la clé de son fichier de clé, ou sa phrase secrète.',
   setupRestoreWrongKey: 'Cette clé ou cette phrase secrète n’ouvre pas cette sauvegarde.',
   setupRestoreBad: 'Ce fichier n’est pas une sauvegarde Quire Ink, ou il est abîmé ou tronqué. Rien n’a été gardé.',
+  setupRestoreTwoAccounts: 'Cette sauvegarde contient plus d’un compte, et un blog en a un seul. Rien n’a été gardé. Sur l’ancien blog, `bun run user list` les nomme ; voir « Starting a new blog from a backup » dans docs/backups.md.',
   setupRestoreFailed: 'La sauvegarde n’a pas pu être chargée, et rien n’a été gardé : {why}',
   setupRestoreBusy: 'Une sauvegarde est en train d’être chargée dans ce blog.',
   setupRestoreSending: 'Envoi de la sauvegarde : {percent} %',

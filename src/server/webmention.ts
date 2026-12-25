@@ -179,9 +179,13 @@ export async function verifyMention(id: number, fetcher: Fetcher = safeFetch): P
     status = 'failed'
   }
   if (!answered && row.status === 'verified') return rowToMention(row)
-  run(`update webmentions set status = ?, quote = ?, verified_at = ? where id = ?`,
-    status, quote || null, status === 'verified' ? nowMs() : null, id)
-  return rowToMention(one<Row>(`select * from webmentions where id = ?`, id)!)
+  // To the mention this was STARTED for. The fetch can take 15 s, and a backup loaded meanwhile
+  // puts the archive's own mention under the same id: matched by id alone, a stranger's late
+  // answer rewrote a restored mention's quote and left it verified (2026-12-25).
+  run(`update webmentions set status = ?, quote = ?, verified_at = ? where id = ? and source = ? and target = ?`,
+    status, quote || null, status === 'verified' ? nowMs() : null, id, row.source, row.target)
+  const after = one<Row>(`select * from webmentions where id = ? and source = ? and target = ?`, id, row.source, row.target)
+  return after ? rowToMention(after) : null
 }
 
 export function listMentions(limit = 200): Mention[] {
