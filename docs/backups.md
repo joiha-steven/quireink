@@ -47,16 +47,16 @@ OOM-killed process, and the only trace was a restart in the log.
 every `intervalDays`, keeping the newest `keep`; on Cloudflare, by the Durable Object's alarm to
 `private/backups/` in the bucket, a prefix `/uploads` never serves.
 
-**On by default since 2026-08-29** (every 4 days, keep 4). It shipped off, which meant the
-install that never opens Settings — precisely the one this product is for — ran with no
-snapshot at all. An owner who saved settings while it was off keeps their stored `false`;
-the default reaches only installs that never chose.
+**On by default since 2026-08-29** (every 4 days, keep 4): shipped off, an install that never opens
+Settings ran with no snapshot. A stored `false` is kept; the default reaches only installs that never chose.
 
 - **A snapshot taken by hand never pushes a scheduled one out.** "Back up now" and MCP `create_snapshot`
   write `quire-<stamp>-manual.tar.gz` and keep their newest **two**; the schedule keeps its `keep`
   (pruned together, four presses deleted every snapshot from before the damage). **Due-ness** is
   the age of the newest *scheduled* file: no state table to go stale, deleting every snapshot asks
   for a fresh one, and a restored machine does not believe it already has today's.
+- **A failed run shows on the card**: amber lamp and the reason under "Last run" until a run succeeds (in
+  memory; a scheduled one is also in both logs), and "overdue" from the newest scheduled file's age.
 - **A snapshot cannot be restored over a running blog from the admin**, and that is the
   design. Restoring means replacing the database files the running process holds open; doing
   it correctly means stopping the service, which is the shell procedure below. An application

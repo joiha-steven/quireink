@@ -317,6 +317,7 @@ export type AdminStrings = {
   scopePosts: string
   scopePublished: string
   scopeDrafts: string
+  scopeScheduled: string
   // The pane's sort toggle: one quiet button cycling between the two orders.
   sortUpdated: string
   sortCreated: string
@@ -1608,6 +1609,10 @@ export type AdminStrings = {
   backupNone: string
   backupLastRun: string
   backupNever: string
+  /** The backup card, when the newest run did not produce a copy. */
+  backupLastFailed: string
+  /** The backup card, when the schedule is on and its newest copy is older than the interval. */
+  backupOverdue: string
   backupToastOk: string
   backupToastFail: string
   // the envelope an archive travels in (ADR 0060)

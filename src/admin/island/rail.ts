@@ -22,6 +22,7 @@ import { wireConfirm } from './lib/overlay-confirm'
 import { wireShortcutSheet } from './lib/overlay-keys'
 import { wirePalette } from './lib/overlay-palette'
 import { wireWhatsNew } from './lib/overlay-news'
+import { keepTabInModals } from './lib/modal-tab'
 import { isChunkGone, sayChunkGone } from './lib/chunk-gone'
 
 /**
@@ -369,6 +370,8 @@ export function startRail(): void {
   wireConfirm()
   wireShortcutSheet()
   wireWhatsNew()
+  // Here because every admin page runs this, and a panel that says `aria-modal` can open on any.
+  keepTabInModals()
   if (data) {
     wirePalette({
       cacheCleared: data.words.cacheClearedPalette,

@@ -65,6 +65,10 @@ export type BackupListWire = {
   snapshots: SnapshotWire[]
   /** The newest snapshot's stamp, or null when there has never been one. */
   lastRunAt: string | null
+  /** The last run that failed, until one succeeds; null when the last one did not fail. */
+  lastFailure: { at: string; message: string } | null
+  /** The schedule is on and its newest snapshot is older than the interval allows. */
+  overdue: boolean
 }
 
 /**

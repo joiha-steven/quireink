@@ -9,6 +9,20 @@
   left. The blog then answered nothing at all, to anyone, until it was restarted, and no sign-in
   was needed to do it. A blog whose own name is one letter did this to itself the first time a
   page without a date was shared. The card is drawn now, in the usual fraction of a second.
+- **A scheduled backup that fails says so on the Backups card.** The card kept showing the date
+  of the last good copy and no lamp, so copies could stop for weeks unnoticed. It now lights an
+  amber lamp and prints the reason under "Last run", and says "overdue" when the schedule is on
+  and its newest copy is older than the interval allows. The log line names the snapshot being
+  written; it used to carry a kilobyte of NUL bytes where the file name should be, and the
+  activity log entry was cut off at the first one.
+- **Tab stays inside an open panel in the admin.** The command palette, the confirm dialog, the
+  write drawers, the time machine and the sheet on a phone announced themselves as modal while
+  Tab walked into the page behind them. Of thirty presses of Tab in the time machine, 29 left it.
+- **A tag, category or series page served from the cache no longer reads every post first.**
+  At 538 posts a cached archive took 1.19 ms and takes 0.04 ms, the same as any other cached page.
+- **The status chips above the post list fit one line on a 320px phone in every language.** With a
+  post scheduled, the last label broke in two inside its own button in Russian, and Spanish was 3px
+  too wide. The middle chip has its own short word, as the other two already had.
 
 - **Start from a backup cannot be blocked by a visitor.** On a blog nobody had claimed yet, one
   notebook code or one webmention from a stranger made every later load answer "not empty", with

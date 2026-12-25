@@ -211,6 +211,46 @@ describe('maybeRunBackup', () => {
     }
   })
 
+  it('remembers the failure until a run succeeds, and names the snapshot it was writing', async () => {
+    const { lastBackupFailure, runBackup } = await import('@/server/backup')
+    const was = process.env.BACKUP_DIR
+    process.env.BACKUP_DIR = join(import.meta.dir, 'backup.test.ts', 'nope')
+    try {
+      await saveSettings({ backups: { ...DEFAULT_BACKUPS, enabled: true, intervalDays: 1, keep: 4 } })
+      const run = await maybeRunBackup()
+      expect(run.error).toMatch(/^writing quire-\d{4}-\d{2}-\d{2}T\d{6}\.tar\.gz to the snapshot store: /)
+      expect(lastBackupFailure()?.message).toBe(run.error!)
+      expect(Number.isNaN(Date.parse(lastBackupFailure()!.at))).toBe(false)
+    } finally {
+      if (was === undefined) delete process.env.BACKUP_DIR
+      else process.env.BACKUP_DIR = was
+    }
+    await runBackup()
+    expect(lastBackupFailure()).toBeNull()
+  })
+
+  it('takes the NULs out of the message Bun gives for a refused open', async () => {
+    const { failureText } = await import('@/server/backup')
+    const said = failureText(new Error(`EACCES: permission denied, open '${'\0'.repeat(1024)}'`), 'quire-x.tar.gz')
+    expect(said).toBe('writing quire-x.tar.gz to the snapshot store: EACCES: permission denied, open')
+  })
+
+  it('calls the schedule overdue from the age of its newest snapshot, never from one taken by hand', async () => {
+    const { backupOverdue } = await import('@/server/backup')
+    const now = Date.parse('2026-12-25T00:00:00Z')
+    const at = (iso: string, manual = false) =>
+      ({ name: `quire-2026-12-01T000000${manual ? '-manual' : ''}.tar.gz`, size: 1, createdAt: iso })
+    const on = { enabled: true, intervalDays: 1 }
+    expect(backupOverdue(on, [at('2026-12-24T22:00:00Z')], now)).toBe(false)
+    // Inside the grace: the clock asks hourly, so a day and two hours is still on time.
+    expect(backupOverdue(on, [at('2026-12-23T22:00:00Z')], now)).toBe(false)
+    expect(backupOverdue(on, [at('2026-12-23T20:00:00Z')], now)).toBe(true)
+    expect(backupOverdue(on, [at('2026-12-24T23:00:00Z', true), at('2026-12-10T00:00:00Z')], now)).toBe(true)
+    expect(backupOverdue({ enabled: false, intervalDays: 1 }, [at('2026-12-10T00:00:00Z')], now)).toBe(false)
+    // No scheduled snapshot yet: nothing to be late against, and the "never" lamp covers none at all.
+    expect(backupOverdue(on, [], now)).toBe(false)
+  })
+
   // Due-ness comes from the newest file rather than a recorded run time, so a machine
   // restored from a copy does not believe it already has today's.
   it('is due again once the newest snapshot is older than the interval', async () => {
