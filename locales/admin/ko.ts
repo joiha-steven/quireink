@@ -119,6 +119,7 @@ const ko = {
   scopePosts: '게시물',
   scopePublished: '게시됨',
   scopeDrafts: '초안',
+  scopeScheduled: '예약됨',
   sortUpdated: '수정순',
   sortCreated: '작성순',
   commentsSearch: '댓글 검색…',

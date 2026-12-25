@@ -317,6 +317,7 @@ export type AdminStrings = {
   scopePosts: string
   scopePublished: string
   scopeDrafts: string
+  scopeScheduled: string
   // The pane's sort toggle: one quiet button cycling between the two orders.
   sortUpdated: string
   sortCreated: string

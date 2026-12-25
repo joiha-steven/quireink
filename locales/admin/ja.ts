@@ -119,6 +119,7 @@ const ja = {
   scopePosts: '投稿',
   scopePublished: '公開',
   scopeDrafts: '下書き',
+  scopeScheduled: '予約済み',
   sortUpdated: '更新順',
   sortCreated: '作成順',
   commentsSearch: 'コメントを検索…',

@@ -119,6 +119,7 @@ const ru = {
   scopePosts: 'Записи',
   scopePublished: 'На сайте',
   scopeDrafts: 'Черновики',
+  scopeScheduled: 'В плане',
   sortUpdated: 'Изменено',
   sortCreated: 'Создано',
   commentsSearch: 'Искать в комментариях…',

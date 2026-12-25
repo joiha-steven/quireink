@@ -119,6 +119,7 @@ const vi = {
   scopePosts: 'Bài',
   scopePublished: 'Đã đăng',
   scopeDrafts: 'Nháp',
+  scopeScheduled: 'Đã hẹn giờ',
   sortUpdated: 'Mới cập nhật',
   sortCreated: 'Mới tạo',
   commentsSearch: 'Tìm trong bình luận…',

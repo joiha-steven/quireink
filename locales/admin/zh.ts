@@ -119,6 +119,7 @@ const zh = {
   scopePosts: '文章',
   scopePublished: '已发布',
   scopeDrafts: '草稿',
+  scopeScheduled: '已定时',
   sortUpdated: '按更新',
   sortCreated: '按创建',
   commentsSearch: '搜索评论…',

@@ -119,6 +119,7 @@ const es = {
   scopePosts: 'Entradas',
   scopePublished: 'Publicadas',
   scopeDrafts: 'Borradores',
+  scopeScheduled: 'En cola',
   sortUpdated: 'Modificado',
   sortCreated: 'Creado',
   commentsSearch: 'Buscar comentarios…',

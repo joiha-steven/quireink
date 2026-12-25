@@ -119,6 +119,7 @@ const it = {
   scopePosts: 'Articoli',
   scopePublished: 'Pubblicati',
   scopeDrafts: 'Bozze',
+  scopeScheduled: 'Programmato',
   sortUpdated: 'Ultima modifica',
   sortCreated: 'Data di creazione',
   commentsSearch: 'Cerca nei commenti…',

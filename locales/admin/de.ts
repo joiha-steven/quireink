@@ -119,6 +119,7 @@ const de = {
   scopePosts: 'Posts',
   scopePublished: 'Online',
   scopeDrafts: 'Entwürfe',
+  scopeScheduled: 'Geplant',
   sortUpdated: 'Geändert',
   sortCreated: 'Erstellt',
   commentsSearch: 'Kommentare durchsuchen…',

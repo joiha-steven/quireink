@@ -119,6 +119,7 @@ const fr = {
   scopePosts: 'Articles',
   scopePublished: 'Publiés',
   scopeDrafts: 'Brouillons',
+  scopeScheduled: 'Programmé',
   sortUpdated: 'Modifié',
   sortCreated: 'Créé',
   commentsSearch: 'Chercher dans les commentaires…',

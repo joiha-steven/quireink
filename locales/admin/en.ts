@@ -119,6 +119,7 @@ const en = {
   scopePosts: 'Posts',
   scopePublished: 'Published',
   scopeDrafts: 'Drafts',
+  scopeScheduled: 'Scheduled',
   sortUpdated: 'Last updated',
   sortCreated: 'Date created',
   commentsSearch: 'Search comments…',

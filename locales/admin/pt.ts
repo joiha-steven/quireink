@@ -120,6 +120,7 @@ const pt = {
   scopePosts: 'Posts',
   scopePublished: 'Publicados',
   scopeDrafts: 'Rascunhos',
+  scopeScheduled: 'Na fila',
   sortUpdated: 'Atualizado',
   sortCreated: 'Criado',
   commentsSearch: 'Buscar comentários…',
