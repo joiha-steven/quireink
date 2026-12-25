@@ -62,9 +62,12 @@ async function termFeed(
  * folded ß and full-width Latin (2026-11-03): then a 301 to where it lives now. Asked only on a
  * miss, so the scan costs nothing on a page that resolves, and an exact match always wins.
  */
-async function orMoved(res: Response, names: Iterable<string>, slug: string, at: (s: string) => string): Promise<Response> {
+async function orMoved(res: Response, names: (posts: Post[]) => Iterable<string>, slug: string, at: (s: string) => string): Promise<Response> {
   if (res.status !== 404) return res
-  const moved = movedSlug(names, slug)
+  // ⚠️ THE POSTS ARE READ HERE, AFTER THE 404, AND THAT IS THE WHOLE POINT. The callers used to
+  // hand over the finished list, which JavaScript builds before it calls anything: every archive
+  // served from the page cache still paid for a walk over every public post (2026-12-25).
+  const moved = movedSlug(names(await getPublicPosts()), slug)
   return moved === null ? res : new Response(null, { status: 301, headers: { location: at(encodeURIComponent(moved)) } })
 }
 
@@ -151,7 +154,7 @@ export function registerTermRoutes(app: Hono): void {
         }
       }
       const res = await cached(`/${kind}/${asked}`, () => term(asked, 1))()
-      return orMoved(res, (await getPublicPosts()).flatMap((p) => p[field]), asked, (s) => `/${kind}/${s}`)
+      return orMoved(res, (posts) => posts.flatMap((p) => p[field]), asked, (s) => `/${kind}/${s}`)
     })
 
     app.get(`/${kind}/:slug/page/:n`, async (c) => {
@@ -192,7 +195,7 @@ export function registerTermRoutes(app: Hono): void {
         feed: { path: `/series/${slug}/feed.xml`, title: `${name} · ${settings.title}` },
       })
     })()
-    return orMoved(res, seriesNames(await getPublicPosts()), slug, (s) => `/series/${s}`)
+    return orMoved(res, seriesNames, slug, (s) => `/series/${s}`)
   })
 
   // ----- the year archive -----------------------------------------------------

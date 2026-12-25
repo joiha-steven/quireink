@@ -254,15 +254,17 @@ function head(t: AdminStrings, needs: WriteNeeds, anyQueued: boolean): string {
   // Scheduled (`isQueued`) leaves "Published"; its chip exists only while something is scheduled.
   const states: ReadonlyArray<readonly [string, string]> = [
     ['draft', t.scopeDrafts],
-    ...(anyQueued ? [['scheduled', t.scheduled] as const] : []),
+    ...(anyQueued ? [['scheduled', t.scopeScheduled] as const] : []),
     ['published', t.scopePublished],
   ]
+  // ONE LINE, and a chip never breaks inside itself: three chips must fit the 254px a 320px phone
+  // leaves (`scopeScheduled` is the short word; Russian was 276px and broke a label, 2026-12-25).
   const statusLine = `<div class="flex items-center justify-between gap-3 text-xs">`
     + `<span class="flex gap-3">`
     + states
       .map(([value, label]) =>
         `<button type="button" data-write-status="${escapeAttr(value)}" aria-pressed="false"`
-        + ` class="${SHEET_TOOL} inline-flex items-center gap-1.5">`
+        + ` class="${SHEET_TOOL} inline-flex items-center gap-1.5 whitespace-nowrap">`
         + statusLamp()
         + `<span>${escapeHtml(label)}</span></button>`).join('')
     + `</span>`
