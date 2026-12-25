@@ -343,7 +343,13 @@ function itemToMarkdown(
  * format, not by this line — and what this engine writes, this engine reads.
  */
 function tableToMarkdown(node: Extract<Block, { type: 'table' }>): string {
-  const cell = (children: Inline[]) => inlineRun(children, false).replace(/\|/g, '\\|')
+  // ⚠️ ONLY THE PIPE IS MARKED HERE, AND A BACKSLASH MUST NOT BE. `inlineRun` has already
+  // doubled every backslash that is text, and a table row is split on `\|` BEFORE its cells
+  // are read as inline content, so the mark added here is taken off first and what is left is
+  // exactly what `inlineRun` wrote. Doubling backslashes again at this line would put two on
+  // the page for each one typed. `read-back.test.ts` holds `a\]b`, `\\[`, a trailing `\` and
+  // `a\|b` in a cell, as text and as code.
+  const cell = (children: Inline[]) => inlineRun(children, false).split('|').join('\\|')
   const row = (cells: { children: Inline[] }[]) => `| ${cells.map((c) => cell(c.children)).join(' | ')} |`
   const rule = node.align
     .map((a) => (a === 'center' ? ':---:' : a === 'right' ? '---:' : a === 'left' ? ':---' : '---'))

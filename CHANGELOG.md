@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## Unreleased
+
+### Fixed
+
+- **Words typed as plain text stay words after a save.** A few things typed as ordinary prose
+  were saved in a form that read back as a formula or a pen stroke, so the page showed maths or
+  a highlight where the words had been: a bracket with a backslash such as `[a-z\]`, a row of
+  dollar signs such as `$$$$ is dear, $$ is fair`, two highlights typed back to back, and `++`
+  or `~~` on two lines joined by Shift+Enter. They are kept as typed now.
+
+- **A post's summary no longer changes when the post is saved.** The excerpt, the description
+  search engines see, the share card and the feed summary could differ before and after a save:
+  `C#` lost its `#`, `snake_case` lost its underscore, and a web address written in angle
+  brackets was left out. They read the same both times now, and an excerpt made by an earlier
+  version still follows the text of its post.
+
 ## 2026-11-19 · Quire Ink 2.2.23
 
 A video file goes into a post the way a picture does, and the code is open source again, under

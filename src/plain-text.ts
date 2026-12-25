@@ -19,8 +19,6 @@ const stripTex = (tex: string) =>
 const LINK_DEFINITION = /^[ \t]{0,3}\[([^\]^\n][^\]\n]*)\]:[ \t]*\S+.*$/gm
 
 const WORD_CHAR = /[\p{L}\p{N}]/u
-/** Matches nowhere: a rule that one of the two readings below does not have. */
-const NEVER = /(?!)/g
 
 /** A heading's text without its closing run of `#`, which needs a space in front to be one. */
 function withoutClosingHashes(rest: string): string {
@@ -36,7 +34,8 @@ export const toPlainText = (markdown: string): string => plain(markdown, false)
 /**
  * `toPlainText` as it read until 2026-12-25, kept for ONE caller: recognising a stored excerpt
  * as one this function derived, so it goes on following the body instead of being frozen as
- * the author's own words. Every rule that changed that day asks `old` which answer to give.
+ * the author's own words. Every rule that changed that day asks `old` which answer to give,
+ * and a rule that reading did not have hands its match back untouched.
  */
 export const formerPlainText = (markdown: string): string => plain(markdown, true)
 
@@ -78,7 +77,7 @@ function plain(markdown: string, old: boolean): string {
     // in prose: `\<b>` left "\ bold\" in the summary of a post that read "bold" before it.
     // An address in angle brackets is a LINK whose text is the address, not a tag: it was
     // dropped from the summary as typed and came back after a save, which writes it bare.
-    .replace(old ? NEVER : /<([a-z][a-z0-9+.-]{1,31}:[^\s<>]*|[^\s<>@]+@[^\s<>@]+)>/gi, '$1')
+    .replace(/<([a-z][a-z0-9+.-]{1,31}:[^\s<>]*|[^\s<>@]+@[^\s<>@]+)>/gi, (all, address: string) => (old ? all : address))
     .replace(/\\?<[^>]+>/g, (tag) => (old && tag[0] === '\\' ? '\\ ' : ' '))
     // Highlights -> the words inside them. BEFORE the bare-character strip below, which
     // would otherwise eat the `#` of a colour suffix and leave the colour NAME in the prose.
@@ -141,7 +140,7 @@ function plain(markdown: string, old: boolean): string {
     // A BACKSLASH AT THE END OF A LINE IS A LINE BREAK, and it is the form the serializer
     // writes one in. The rule below knows a backslash before punctuation only, so every post
     // with a Shift+Enter in its opening lines carried the backslash into all four summaries.
-    .replace(old ? NEVER : /\\\n/g, '\n')
+    .replace(/\\\n/g, (all) => (old ? all : '\n'))
     .replace(/\\([!-/:-@[-`{-~])/g, (_m, c: string) => String.fromCharCode(0xe000 + c.charCodeAt(0)))
     // A NUMERIC CHARACTER REFERENCE IS ITS CHARACTER TOO, and the serializer writes these as
     // well: `&#32;` for a line indented like code, `&#91;` for a bracket that would open a
@@ -149,7 +148,8 @@ function plain(markdown: string, old: boolean): string {
     // the meta description, the OG card and the RSS summary. Parked the same way and for the
     // same reason. Named references stay as typed: resolving them needs the 2,231-name table,
     // and this file is in every admin bundle.
-    .replace(old ? NEVER : /&#(?:(\d{1,7})|[xX]([0-9a-fA-F]{1,6}));/g, (all, dec: string | undefined, hex: string | undefined) => {
+    .replace(/&#(?:(\d{1,7})|[xX]([0-9a-fA-F]{1,6}));/g, (all, dec: string | undefined, hex: string | undefined) => {
+      if (old) return all
       const n = dec ? Number(dec) : parseInt(hex!, 16)
       if (n === 0 || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff)) return all
       return n >= 0x21 && n <= 0x7e ? String.fromCharCode(0xe000 + n) : String.fromCodePoint(n)
@@ -157,7 +157,7 @@ function plain(markdown: string, old: boolean): string {
     // A SETEXT UNDERLINE is notation, like the `#` it stands for. `---` goes with the divider
     // rule above; a row of `=` was left in, so "Title ========== First words" opened all four
     // summaries of a post whose title was underlined.
-    .replace(old ? NEVER : /^[ \t]{0,3}=+[ \t]*$/gm, ' ')
+    .replace(/^[ \t]{0,3}=+[ \t]*$/gm, (all) => (old ? all : ' '))
     // ⚠️ AN UNDERSCORE INSIDE A WORD IS A CHARACTER. Emphasis cannot open or close there, so the
     // page prints `snake_case` whole, and this printed "snake case" — until the first save,
     // which escapes the underscore and so kept it. One body, two summaries.
@@ -165,9 +165,9 @@ function plain(markdown: string, old: boolean): string {
     // quote. Stripped everywhere, "C# and F#" summarised as "C and F", "issue #12" as "issue 12"
     // and "a -> b" as "a - b", in the excerpt, the meta description, the OG card and the RSS
     // summary — and no save repaired it, because none of the three is escaped mid-line.
-    .replace(old ? /[#>]/g : NEVER, ' ')
-    .replace(old ? NEVER : /^([ \t]{0,3}(?:>[ \t]?)*)#{1,6}(?=[ \t]|$)(.*)$/gm, (_m, head: string, rest: string) => head + withoutClosingHashes(rest))
-    .replace(old ? NEVER : /^[ \t]{0,3}(?:>[ \t]?)+/gm, '')
+    .replace(/[#>]/g, (mark) => (old ? ' ' : mark))
+    .replace(/^([ \t]{0,3}(?:>[ \t]?)*)#{1,6}(?=[ \t]|$)(.*)$/gm, (all, head: string, rest: string) => (old ? all : head + withoutClosingHashes(rest)))
+    .replace(/^[ \t]{0,3}(?:>[ \t]?)+/gm, (all) => (old ? all : ''))
     .replace(/[*`~]/g, ' ')
     .replace(/_/g, (underscore, at: number, all: string) =>
       !old && WORD_CHAR.test(all[at - 1] ?? '') && WORD_CHAR.test(all[at + 1] ?? '') ? underscore : ' ')

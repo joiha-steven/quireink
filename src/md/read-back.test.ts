@@ -103,6 +103,26 @@ describe('prose that spells a pen stroke', () => {
   })
 })
 
+describe('a backslash in a table cell', () => {
+  const code = (value: string): Inline => ({ type: 'code', value })
+  const flat = (nodes: readonly Inline[]): string =>
+    nodes.map((n) => (n.type === 'text' ? n.value : n.type === 'code' ? `\`${n.value}\`` : `{${n.type}}`)).join('')
+
+  it('comes back as typed, beside a bracket, a pipe, or the end of the cell', () => {
+    const cells: Inline[][] = [[text('a\\]b')], [text('\\\\[')], [text('tail\\')], [text('a\\|b')], [text('a|b')], [text('a\\\\|b')],
+      [code('a\\|b')], [code('a|b')], [code('a\\')], [text('x\\'), code('|')]]
+    for (const children of cells) {
+      const table: Block = { type: 'table', align: [null, null], head: [{ children: [text('h')] }, { children: [text('k')] }], rows: [[{ children }, { children: [text('z')] }]] }
+      const saved = toMarkdown({ type: 'document', children: [table] })
+      const back = parse(saved).children[0]
+      if (back?.type !== 'table') throw new Error(`not a table: ${saved}`)
+      expect(back.rows[0]!.length).toBe(2)
+      expect(flat(back.rows[0]![0]!.children)).toBe(flat(children))
+      expect(toMarkdown(parse(saved))).toBe(saved)
+    }
+  })
+})
+
 describe('anything at all, typed as text', () => {
   // The pieces a writer can put next to each other without meaning notation by any of them.
   const PIECES = ['#', '# x', '>', '- x', '---', '===', '+ x', '* x', '***', '1. x', '1)', '~~~', '```', '`', '|', '--- | ---',
