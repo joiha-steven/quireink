@@ -1324,6 +1324,14 @@ export type AdminStrings = {
   analyticsColPage: string
   analyticsColDepth: string
   analyticsAvgTime: string
+  /**
+   * A dwell time in the language's own short units: seconds alone, whole minutes, and both.
+   * Written down here rather than asked of `Intl.DurationFormat`, because the answer belongs
+   * to the machine's ICU: one commit printed "1 phút 52 giây" on Linux and "1ph 52gi" on a Mac.
+   */
+  analyticsDwellSec: string
+  analyticsDwellMin: string
+  analyticsDwellMinSec: string
   analyticsOnePageOnly: string
   analyticsLeftQuickly: string
   analyticsPieces: string
