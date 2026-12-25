@@ -26,7 +26,7 @@ import { qrSvg } from '@/render/qr'
 import { enrolScreen, fillTemplate } from '@/web/login-page'
 import { claimScreen, claimedScreen, unclaimedScreen } from '@/web/setup-claim-page'
 import { rememberEnrolmentSecret, enrolmentSkippable } from '@/web/enrol-routes'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 import { ownerRouter, type OwnerRouter } from '@/web/guard'
 import { saveSettings } from '@/content/settings'
 import { refusedSetting } from '@/content/settings-refuse'
@@ -93,7 +93,7 @@ export async function handleSetupClaim(c: Context): Promise<Response> {
   const wantsHtml = type.includes('form')
   const source: Record<string, unknown> = type.includes('form')
     ? ((await c.req.parseBody().catch(() => ({}))) as Record<string, unknown>)
-    : ((await c.req.json().catch(() => ({}))) as Record<string, unknown>)
+    : ((await jsonBody(c)) as Record<string, unknown>)
   const field = (name: string): string =>
     typeof source[name] === 'string' ? (source[name] as string).trim() : ''
 

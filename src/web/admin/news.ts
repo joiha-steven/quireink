@@ -24,13 +24,13 @@ import { t } from '@/i18n/i18n'
 import { AI_PROVIDERS } from '@/server/ai-provider'
 import { clearCache } from '@/server/cache'
 import { logActivity } from '@/server/activity'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 import { owner, ownerRouter, param, QUIET } from '@/web/guard'
 import { escapeHtml } from '@/utils'
 import type { MailWire } from '@/admin-shared/wire'
 
 const body = async <T>(c: Context): Promise<Partial<T>> =>
-  (await c.req.json().catch(() => ({}))) as Partial<T>
+  (await jsonBody(c)) as Partial<T>
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined)
 

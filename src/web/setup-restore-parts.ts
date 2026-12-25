@@ -29,6 +29,7 @@ import {
 import { firstNonEmptyTable } from '@/store/archive-load'
 import { TRIES, TRIES_WINDOW, tries } from '@/web/setup-routes'
 import { loadedSentence, verdict } from '@/web/setup-restore'
+import { jsonBody } from '@/web/api'
 
 type Strings = ReturnType<typeof adminT>
 
@@ -85,7 +86,7 @@ function refusedPart(error: unknown): Response | null {
 export async function handlePartsBegin(c: Context): Promise<Response> {
   const g = await gate(c)
   if ('refused' in g) return g.refused
-  const { size } = (await c.req.json().catch(() => ({}))) as { size?: unknown }
+  const { size } = (await jsonBody(c)) as { size?: unknown }
   if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 1) return no(400, 'size', 'size: the archive\'s length in bytes')
   // Asked now rather than after the upload: a blog that cannot take the backup should say so before
   // somebody spends an hour sending it gigabytes.
@@ -131,7 +132,7 @@ export async function handlePartsLoad(c: Context): Promise<Response> {
   if ('refused' in g) return g.refused
   const p = partsOf(c)
   if (!p) return no(404, 'unknown', 'No upload by that id')
-  const keys = (await c.req.json().catch(() => ({}))) as { identity?: unknown; passphrase?: unknown }
+  const keys = (await jsonBody(c)) as { identity?: unknown; passphrase?: unknown }
   const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined)
   try {
     const report = await loadBackupIntoEmptyBlog(await assembled(p), { identity: text(keys.identity), passphrase: text(keys.passphrase) })

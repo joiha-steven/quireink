@@ -26,7 +26,7 @@ import { getSettings } from '@/content/settings'
 import { logActivity } from '@/server/activity'
 import { isPublicallyVisible } from '@/utils'
 import { clientCountry, clientIp, rateLimited } from '@/server/rate-limit'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -88,7 +88,7 @@ export async function handleCommentsPost(c: Context): Promise<Response> {
     return refuse(c, 'Too many comments — slow down a moment', 429, 'TooMany')
   }
 
-  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
+  const body = (await jsonBody(c)) as Record<string, unknown>
   const postSlug = typeof body.postSlug === 'string' ? body.postSlug.trim() : ''
   const content = typeof body.content === 'string' ? body.content.trim() : ''
   const parentId = typeof body.parentId === 'number' ? body.parentId : null

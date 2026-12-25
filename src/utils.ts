@@ -277,3 +277,13 @@ export function fill(template: string, values: Record<string, string | number>):
 }
 
 export { isoToZonedInput, zonedInputToIso } from './wall-clock'
+
+/**
+ * Text somebody else chose, made safe to put on a log line: a request path, a remote server's
+ * actor id, an inbox address. A line break in it is a second line of their choosing and a NUL
+ * turns the file binary to grep, so C0, DEL, C1 and the two Unicode line separators are
+ * percent-encoded. Everything else, Vietnamese included, is written as it is.
+ */
+export function logSafe(text: string): string {
+  return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, (ch) => encodeURIComponent(ch))
+}

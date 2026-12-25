@@ -5,6 +5,7 @@
 // anywhere else is invisible to the check that makes every write route a decision. The inbox is
 // a public POST — the most sensitive kind there is — and it belongs where the guard can see it.
 
+import { logSafe } from '@/utils'
 import type { Context, Hono } from 'hono'
 import { getSettings, resolveSiteUrl } from '@/content/settings'
 import { getPublicPosts } from '@/content/posts'
@@ -225,7 +226,7 @@ async function handleInbox(c: Context): Promise<Response> {
     publicKeyPem: remote.publicKeyPem,
   })
   if (refusal) {
-    console.error(`[ERROR] ap.inbox ${remote.id}: ${refusal}`)
+    console.error(`[ERROR] ap.inbox ${logSafe(remote.id)}: ${logSafe(refusal)}`)
     return c.json({ error: 'Signature refused' }, 401)
   }
 

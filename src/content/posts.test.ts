@@ -1,7 +1,7 @@
 // Posts against the real schema. This replaces the frozen tree's `soft-delete.test.ts`,
 // which had to hand-write a filter engine inside a mock to prove Invariant 6; here the
 // trashed row is really in the table, so a read path that drops `liveOnly` really fails.
-import { describe, it, expect, beforeEach, afterAll } from 'bun:test'
+import { describe, it, expect, beforeEach, afterAll, spyOn } from 'bun:test'
 import { freshDatabase, dropDatabase } from '@/test/db'
 import { db } from '@/test/sqlite'
 import { one, all } from '@/store/query'
@@ -177,6 +177,21 @@ describe('search', () => {
   it('reads past a control character in the query', async () => {
     await savePost({ title: 'Findable', content: 'a needle in a haystack', status: 'published', date: PAST })
     expect((await searchPosts('needle \u0000 haystack')).map((p) => p.slug)).toEqual(['findable'])
+  })
+
+  // Nothing but control characters left an EMPTY match string: no results, which is right, and
+  // an [ERROR] line in the log for every such request, which is not (2026-12-25).
+  it('answers a query of only control characters with nothing, and logs nothing', async () => {
+    // With a post in the index: SQLite never reaches the match expression of an empty one.
+    await savePost({ title: 'Findable', content: 'a needle in a haystack', status: 'published', date: PAST })
+    const errors = spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await searchPosts('\u0000')).toEqual([])
+      expect(await searchPosts('\u0001 \u007f')).toEqual([])
+      expect(errors).not.toHaveBeenCalled()
+    } finally {
+      errors.mockRestore()
+    }
   })
 })
 

@@ -20,7 +20,7 @@ import { logActivity } from '@/server/activity'
 import { clientIp, rateLimited } from '@/server/rate-limit'
 import { CloudflareApi, CloudflareError } from '@/install/cloudflare/api'
 import { attachDomain, moveStatus, scriptNameFor, startMove, type MoveArchive } from '@/install/cloudflare/move'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 import { storageStats } from '@/media/storage-stats'
 import { databaseBytes } from '@/runtime/impl/runtime-info'
 import { openKept, removeKept, writeKept } from '@/runtime/impl/archive'
@@ -33,7 +33,7 @@ type Creds = { accountId: string; token: string }
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 
 async function creds(c: Context): Promise<Creds & Record<string, unknown>> {
-  const input = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
+  const input = (await jsonBody(c)) as Record<string, unknown>
   return { ...input, accountId: str(input.accountId), token: str(input.token) }
 }
 

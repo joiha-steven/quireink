@@ -30,7 +30,7 @@ import { SNIFF_BYTES, sniffImage } from '@/media/sniff'
 import { finalizeVariants } from '@/media/finalize'
 import { clearCache } from '@/server/cache'
 import { logActivity } from '@/server/activity'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 import { ownerRouter } from '@/web/guard'
 import { liveOnly } from '@/store/db'
 
@@ -46,7 +46,7 @@ const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string') : []
 
 const body = async <T>(c: Context): Promise<Partial<T>> =>
-  (await c.req.json().catch(() => ({}))) as Partial<T>
+  (await jsonBody(c)) as Partial<T>
 
 /**
  * Encode display variants after the response.

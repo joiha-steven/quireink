@@ -134,7 +134,8 @@ export async function analyticsDetailView(path: string, { days, bucket, range }:
   const titles = await analyticsTitles()
   return {
     detail: await getPageAnalyticsCached(path, days, bucket),
-    title: titles[path] ?? path,
+    // `path` is the request's own string: `__proto__` finds something on any object, and it is not a title.
+    title: Object.hasOwn(titles, path) ? (titles[path] ?? path) : path,
     range,
   }
 }

@@ -24,7 +24,7 @@ import { qrSvg } from '@/render/qr'
 import { logActivity } from '@/server/activity'
 import { rateLimited } from '@/server/rate-limit'
 import { clientIp } from '@/server/rate-limit'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 import { owner, ownerRouter, param, QUIET } from '@/web/guard'
 import type { SecurityWire } from '@/admin-shared/wire'
 import { listPasskeys } from '@/auth/passkeys'
@@ -33,7 +33,7 @@ import { rpIdFor } from '@/web/passkey-routes'
 import { adminT, type AdminStrings } from '@/i18n/admin-i18n'
 
 const body = async <T>(c: Context): Promise<Partial<T>> =>
-  (await c.req.json().catch(() => ({}))) as Partial<T>
+  (await jsonBody(c)) as Partial<T>
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 

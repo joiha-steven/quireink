@@ -24,6 +24,45 @@
   post scheduled, the last label broke in two inside its own button in Russian, and Spanish was 3px
   too wide. The middle chip has its own short word, as the other two already had.
 
+- **A request that makes no sense is refused, not answered with a server error.** A sign-in,
+  comment, subscribe or setup request whose body was the JSON word `null` got a 500, and so did
+  any request with a Host header that is not a host name. Both get a 400 now, on every route.
+
+- **A reader who closes the page mid-send is not an error.** A form or upload cut off before it
+  finished was written to the server log with a stack trace and to the owner's activity list as
+  an error. On the routes with a size limit the half-sent request was also never let go, so each
+  one held a little memory until the next restart. It is answered and released now, and logged
+  as one ordinary line.
+
+- **One request is one line in the log.** An address containing a line break or a NUL byte was
+  written to the log as it came, so a visitor could make the log show a line that never happened
+  and `grep` treated the file as binary. Such characters are written percent-encoded. The same
+  holds for what another server says about itself when the fediverse is on: its actor address
+  and its inbox.
+
+- **The AI door answers "not here" when it is off.** With MCP switched off, which is the default,
+  its three sign-in addresses answered 503 and wrote an error line for every visit, which reads
+  as an outage to an uptime monitor. They answer 404.
+
+- **Searching for nothing readable finds nothing, quietly.** A search made only of control
+  characters wrote an error line on the reader's search, and one with a NUL in it failed on the
+  owner's search. Both return what the rest of the words find.
+
+- **The analytics page of an oddly named address opens.** Asking for one page's numbers by a
+  name such as `__proto__` answered 500.
+
+- **A backup that cannot be written says which folder.** The message names the snapshot it was
+  writing and the folder that refused it, once each, in the log, the activity list and the backup
+  card. It says so on Linux as on macOS, for a full disk or a read-only mount as for a
+  folder without permission, and when the backups path is not a folder at all it now gives that
+  reason instead of an unrelated one from tidying up after itself.
+
+- **A backup cut short by a restart leaves nothing behind for long.** A server stopped in the
+  middle of a backup left a half-written file in the backups folder that no screen lists and
+  nothing removed, one for every such stop. The next backup removes any that are over an hour old:
+  only files named like this blog's own snapshots, never anything else in a shared folder, and a
+  folder it cannot tidy is still backed up to.
+
 - **Start from a backup cannot be blocked by a visitor.** On a blog nobody had claimed yet, one
   notebook code or one webmention from a stranger made every later load answer "not empty", with
   no screen to clear it. What a visitor leaves there is replaced by the archive, as a pageview

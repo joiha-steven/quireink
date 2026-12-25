@@ -133,7 +133,12 @@ describe('client registration', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ redirect_uris: ['https://example.com/cb'] }),
     })
-    expect(res.status).toBe(503)
+    // 404, as `/api/mcp` itself answers while off. It was 503 with an [ERROR] line per request
+    // (2026-12-25): a door that is switched off is not a server fault, and a monitor read it as one.
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'mcp_disabled' })
+    expect((await app.request('/api/mcp/authorize')).status).toBe(404)
+    expect((await app.request('/api/mcp/token', { method: 'POST', body: 'grant_type=x', headers: { 'content-type': 'application/x-www-form-urlencoded' } })).status).toBe(404)
   })
 })
 

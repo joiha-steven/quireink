@@ -35,8 +35,25 @@ export const requestCeiling = (maxUploadBytes: number): number =>
 /** What a public write route takes. A 1,000-character comment is 4 KB of JSON at worst. */
 export const PUBLIC_BODY_BYTES = 64 * 1024
 
-const capped = (maxSize: number): MiddlewareHandler =>
-  bodyLimit({ maxSize, onError: (c) => fail(c, 'too large', 413) })
+/**
+ * A DECLARED LENGTH IS CHECKED HERE, without touching the body. hono's `bodyLimit` makes the same
+ * comparison, but only after reading `c.req.raw.body`, and on Bun 1.3.14 a request whose `body`
+ * getter has been read no longer settles `json()`, `text()` or `formData()` when the client hangs
+ * up mid-body: the handler waits for ever and `server.pendingRequests` never comes back down
+ * (2026-12-25; the same read rejects with `AbortError` when `body` was never touched). One pending
+ * request for every POST abandoned on a capped route, for the life of the process. Only a body
+ * with no declared length goes on to hono, which has to read the stream to count it and whose
+ * reader does see the hang-up.
+ */
+const capped = (maxSize: number): MiddlewareHandler => {
+  const counted = bodyLimit({ maxSize, onError: (c) => fail(c, 'too large', 413) })
+  return (c, next) => {
+    const headers = c.req.raw.headers
+    const declared = headers.get('content-length')
+    if (declared === null || headers.has('transfer-encoding')) return counted(c, next)
+    return parseInt(declared, 10) > maxSize ? Promise.resolve(fail(c, 'too large', 413)) : next()
+  }
+}
 
 /**
  * The routes `scripts/checks/routes-guarded.ts` lists as public, less the three authorised by a

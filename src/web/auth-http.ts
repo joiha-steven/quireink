@@ -6,6 +6,7 @@
 
 import type { Context } from 'hono'
 import { sessionCookie } from '@/auth/sessions'
+import { jsonBody } from '@/web/api'
 
 export const html = (body: string, status = 200): Response =>
   new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8' } })
@@ -18,7 +19,7 @@ export async function readFields(c: Context, names: string[]): Promise<{
   const type = c.req.header('content-type') ?? ''
   const source: Record<string, unknown> = type.includes('form')
     ? ((await c.req.parseBody().catch(() => ({}))) as Record<string, unknown>)
-    : ((await c.req.json().catch(() => ({}))) as Record<string, unknown>)
+    : ((await jsonBody(c)) as Record<string, unknown>)
   const values: Record<string, string> = {}
   for (const name of names) {
     const value = source[name]

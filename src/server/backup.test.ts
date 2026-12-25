@@ -220,6 +220,9 @@ describe('maybeRunBackup', () => {
       const run = await maybeRunBackup()
       expect(run.error).toMatch(/^writing quire-\d{4}-\d{2}-\d{2}T\d{6}\.tar\.gz to the snapshot store: /)
       expect(lastBackupFailure()?.message).toBe(run.error!)
+      // The reason itself, not the tidy-up after it: removing the half-written file under a
+      // path that is not a folder failed too, and that second error was the one reported.
+      expect(run.error).not.toMatch(/, rm '/)
       expect(Number.isNaN(Date.parse(lastBackupFailure()!.at))).toBe(false)
     } finally {
       if (was === undefined) delete process.env.BACKUP_DIR
@@ -227,6 +230,40 @@ describe('maybeRunBackup', () => {
     }
     await runBackup()
     expect(lastBackupFailure()).toBeNull()
+  })
+
+  // The real thing rather than a made-up Error: the folder exists and may not be written to.
+  // Bun 1.3.14 fills the path with NULs, `runtime/bun/archive.ts` names where it was writing and
+  // this module names the snapshot, and the two together must say the file ONCE (2026-12-25).
+  it('says one clean sentence in the log, the activity list and the card when the folder is read-only', async () => {
+    const { chmod, mkdir } = await import('node:fs/promises')
+    const { spyOn } = await import('bun:test')
+    const { lastBackupFailure } = await import('@/server/backup')
+    const { getActivity } = await import('@/server/activity')
+    const locked = join(DIR, 'locked')
+    await mkdir(locked, { recursive: true })
+    await chmod(locked, 0o555)
+    const was = process.env.BACKUP_DIR
+    process.env.BACKUP_DIR = locked
+    const errors = spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      await saveSettings({ backups: { ...DEFAULT_BACKUPS, enabled: true, intervalDays: 1, keep: 4 } })
+      db().run(`delete from activity_log`)
+      const run = await maybeRunBackup()
+      const said = run.error ?? ''
+      expect(said).toMatch(/^writing quire-\d{4}-\d{2}-\d{2}T\d{6}\.tar\.gz to the snapshot store: EACCES: cannot write to .*locked$/)
+      expect(said.match(/quire-[\dT-]+\.tar\.gz/g)).toHaveLength(1)
+      expect([...said].filter((ch) => ch.charCodeAt(0) < 32)).toEqual([])
+      expect(errors.mock.calls.map((call) => String(call[0]))).toEqual([`[ERROR] backup.scheduled: ${said}`])
+      expect(lastBackupFailure()?.message).toBe(said)
+      for (let i = 0; i < 50 && (await getActivity(5)).length === 0; i += 1) await Bun.sleep(10)
+      expect((await getActivity(5)).find((e) => e.action === 'error')?.detail).toContain(said)
+    } finally {
+      errors.mockRestore()
+      await chmod(locked, 0o755)
+      if (was === undefined) delete process.env.BACKUP_DIR
+      else process.env.BACKUP_DIR = was
+    }
   })
 
   it('takes the NULs out of the message Bun gives for a refused open', async () => {

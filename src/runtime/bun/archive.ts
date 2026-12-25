@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readdir, rename, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import type { ArchivePort } from '@/runtime/ports'
+import { isSnapshotName } from '@/server/backup'
 
 /** Beside the data by default, so one volume holds both. Read at use: the tests move it. */
 export const snapshotsDir = (): string =>
@@ -29,8 +30,16 @@ function safe(name: string): string {
  * own `releaseLock` once it was read to its end — which `for await` calls on the way out — where the
  * same body through `app.request` did not (2026-10-03). A stream read to its end needs no release.
  */
-async function pump(body: ReadableStream<Uint8Array>, path: string): Promise<number> {
-  const writer = Bun.file(path).writer()
+async function pump(
+  body: ReadableStream<Uint8Array>, path: string, writeFailed: (error: unknown) => unknown = (error) => error,
+): Promise<number> {
+  // Only what the WRITER refuses goes through `writeFailed`: a failure of the stream being read
+  // is not the destination's and keeps its own words.
+  const put = async <T>(work: () => T | Promise<T>): Promise<T> => {
+    try { return await work() } catch (error) { throw writeFailed(error) }
+  }
+  // Opening is where a folder that may not be written to refuses, before a byte is read.
+  const writer = await put(() => Bun.file(path).writer())
   const reader = body.getReader()
   let size = 0
   try {
@@ -38,15 +47,31 @@ async function pump(body: ReadableStream<Uint8Array>, path: string): Promise<num
       const { done, value } = await reader.read()
       if (done) break
       size += value.length
-      await writer.write(value)
+      await put(() => writer.write(value))
     }
   } catch (error) {
     await reader.cancel().catch(() => undefined)
     throw error
   } finally {
-    await writer.end()
+    await put(() => writer.end())
   }
   return size
+}
+
+/**
+ * A refused write, said so an owner can act on it: the code and the FOLDER.
+ *
+ * Bun's file writer does not name what it could not open. On macOS the path is a run of NUL
+ * bytes (1.3.14), on Linux the message stops at "open", and either way the log and the owner's
+ * activity list named no place. So the sentence is built from the error's code and never from
+ * its wording. The folder rather than the file: `server/backup.ts` already says which snapshot,
+ * and the name twice reads as two files. A message that already says where is left alone.
+ */
+export function writeFailure(error: unknown, dir: string): unknown {
+  if (!(error instanceof Error) || error.message.includes(dir)) return error
+  const code = 'code' in error && typeof error.code === 'string' ? error.code : null
+  if (!code && !error.message.includes('\u0000')) return error
+  return new Error(`${code ?? 'write failed'}: cannot write to ${dir}`, { cause: error })
 }
 
 export const listKept: ArchivePort['listKept'] = async () => {
@@ -67,6 +92,35 @@ export const listKept: ArchivePort['listKept'] = async () => {
   return out
 }
 
+/** Longer than any snapshot takes to write; a `.part` untouched for this long has no writer. */
+const ABANDONED_MS = 3_600_000
+
+/**
+ * A process killed mid-backup cannot run the `catch` that removes its `.part`, and a `.part` is
+ * not a snapshot name, so nothing lists it, prunes it or shows it: each one stayed on the disk at
+ * whatever size it had reached. The next backup clears them, by age, so one being written right
+ * now by another request is left alone, and by name, so nothing that is not a snapshot's is touched.
+ */
+async function clearAbandoned(dir: string): Promise<void> {
+  // A courtesy, never a reason to have no backup: a folder that cannot be listed or a leftover
+  // that cannot be removed is said in one line and the snapshot is written all the same.
+  const said = (error: unknown): void =>
+    console.warn(`[WARN] archive.clearAbandoned: ${error instanceof Error ? error.message : String(error)}`)
+  const names = await readdir(dir).catch((error: unknown) => { said(error); return [] })
+  for (const name of names) {
+    // OURS ONLY. The folder is the installer's choice and may be shared: a `.part` whose name
+    // is not a snapshot's is someone else's file (the rule `backup-offsite.ts` prunes by).
+    if (!name.endsWith('.part') || !isSnapshotName(name.slice(0, -'.part'.length))) continue
+    // Each on its own, so one that will not go does not shelter the others.
+    try {
+      const path = join(dir, name)
+      if (Date.now() - (await stat(path)).mtimeMs > ABANDONED_MS) await rm(path)
+    } catch (error) {
+      said(error)
+    }
+  }
+}
+
 /**
  * WRITTEN BESIDE ITS NAME, then renamed: a failure removes only its own `.part`, never a
  * finished snapshot that happens to share the name, and `.part` is not a snapshot name, so a
@@ -78,12 +132,14 @@ export const writeKept: ArchivePort['writeKept'] = async (name, body) => {
   const part = `${dest}.part`
   try {
     await mkdir(dir, { recursive: true })
-    const size = await pump(body, part)
+    await clearAbandoned(dir)
+    const size = await pump(body, part, (error) => writeFailure(error, dir))
     await rename(part, dest)
     return size
   } catch (error) {
     await body.cancel().catch(() => undefined)
-    await rm(part, { force: true })
+    // The reason is the error in hand: a tidy-up that fails too must not be what is reported.
+    await rm(part, { force: true }).catch(() => undefined)
     throw error
   }
 }

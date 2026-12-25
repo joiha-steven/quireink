@@ -35,7 +35,7 @@ import { getPost, savePost, deletePost } from '@/content/posts'
 import { getPage, savePage, deletePage, HomePageError } from '@/content/pages'
 import { getNote, saveNote, deleteNote } from '@/content/notes'
 import { logActivity, type ActivityAction } from '@/server/activity'
-import { fail, json } from '@/web/api'
+import { fail, json, jsonBody } from '@/web/api'
 import { ownerRouter } from '@/web/guard'
 import { BULK_MAX } from '@/admin-shared/write'
 
@@ -125,7 +125,7 @@ export function bulkRoutes() {
   const router = ownerRouter()
 
   router.post('/api/content/bulk', async (c: Context) => {
-    const input = await c.req.json().catch(() => ({})) as {
+    const input = (await jsonBody(c)) as {
       action?: unknown
       pieces?: unknown
     }

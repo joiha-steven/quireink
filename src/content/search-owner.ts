@@ -49,6 +49,7 @@ type HitRow = {
  */
 function ftsQuery(input: string): string {
   return input
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
     .split(/\s+/)
     .filter(Boolean)
     .map(ftsWord)
@@ -84,6 +85,8 @@ export async function searchEverything(query: string): Promise<OwnerHit[]> {
   const q = query.trim().slice(0, 200)
   if (!q) return []
   const match = ftsQuery(q)
+  // Only control characters: no word is left, and an empty match is an FTS5 syntax error.
+  if (!match) return []
   const words = q.split(/\s+/).filter(Boolean)
   const cap = accentedWords(q).length > 0 ? CANDIDATES : LIMIT
 
