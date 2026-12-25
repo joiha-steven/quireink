@@ -74,7 +74,7 @@ describe('the snapshot list', () => {
   it('draws a row for every archive on disk', async () => {
     routes.set('/api/backup/list', {
       snapshots: [{ name: 'quire-2026-09-14.tar.gz', size: 3_500_000, createdAt: ISO }],
-      lastRunAt: ISO,
+      lastRunAt: ISO, lastFailure: null, overdue: false,
     } satisfies BackupListWire)
     wireLists(root, {})
     await settle()
@@ -90,7 +90,7 @@ describe('the snapshot list', () => {
 
   it('reports a size a small blog can believe', async () => {
     routes.set('/api/backup/list', {
-      snapshots: [{ name: 'a.tar.gz', size: 350_000, createdAt: ISO }], lastRunAt: ISO,
+      snapshots: [{ name: 'a.tar.gz', size: 350_000, createdAt: ISO }], lastRunAt: ISO, lastFailure: null, overdue: false,
     } satisfies BackupListWire)
     wireLists(root, {})
     await settle()
@@ -100,7 +100,7 @@ describe('the snapshot list', () => {
 
   it('keeps the label on the last-run line, not just the date', async () => {
     routes.set('/api/backup/list', {
-      snapshots: [{ name: 'a.tar.gz', size: 1, createdAt: ISO }], lastRunAt: ISO,
+      snapshots: [{ name: 'a.tar.gz', size: 1, createdAt: ISO }], lastRunAt: ISO, lastFailure: null, overdue: false,
     } satisfies BackupListWire)
     wireLists(root, {})
     await settle()
@@ -114,7 +114,7 @@ describe('the snapshot list', () => {
     if (recent.getTime() > Date.now()) recent.setMinutes(recent.getMinutes() - 1)
     const iso = recent.toISOString()
     routes.set('/api/backup/list', {
-      snapshots: [{ name: 'a.tar.gz', size: 1, createdAt: iso }], lastRunAt: iso,
+      snapshots: [{ name: 'a.tar.gz', size: 1, createdAt: iso }], lastRunAt: iso, lastFailure: null, overdue: false,
     } satisfies BackupListWire)
     wireLists(root, {})
     await settle()
@@ -125,7 +125,7 @@ describe('the snapshot list', () => {
   })
 
   it('shows the amber lamp and the never-word when there is no copy anywhere', async () => {
-    routes.set('/api/backup/list', { snapshots: [], lastRunAt: null } satisfies BackupListWire)
+    routes.set('/api/backup/list', { snapshots: [], lastRunAt: null, lastFailure: null, overdue: false } satisfies BackupListWire)
     wireLists(root, {})
     await settle()
     expect(shown('data-backup-lamp-none')).toBe(true)
@@ -134,14 +134,62 @@ describe('the snapshot list', () => {
     expect(shown('data-backup-none')).toBe(true)
   })
 
-  it('turns the lamp over once one exists', async () => {
+  it('lights the failed lamp and says why when the newest run failed', async () => {
     routes.set('/api/backup/list', {
       snapshots: [{ name: 'a.tar.gz', size: 1, createdAt: ISO }], lastRunAt: ISO,
+      lastFailure: { at: ISO, message: 'writing quire-x.tar.gz to the snapshot store: EACCES' }, overdue: true,
+    } satisfies BackupListWire)
+    wireLists(root, {})
+    await settle()
+    expect(shown('data-backup-lamp-failed')).toBe(true)
+    expect(shown('data-backup-lamp-some')).toBe(false)
+    expect(shown('data-backup-lamp-none')).toBe(false)
+    expect(shown('data-backup-trouble')).toBe(true)
+    expect(text('data-backup-trouble')).toContain(t.backupLastFailed)
+    expect(text('data-backup-trouble')).toContain('EACCES')
+    // The date of the last GOOD copy stays: it is how old the newest backup is.
+    expect(text('data-backup-last')).toContain(t.backupLastRun)
+  })
+
+  it('says the schedule is overdue when no failure is known', async () => {
+    routes.set('/api/backup/list', {
+      snapshots: [{ name: 'a.tar.gz', size: 1, createdAt: ISO }], lastRunAt: ISO, lastFailure: null, overdue: true,
+    } satisfies BackupListWire)
+    wireLists(root, {})
+    await settle()
+    expect(shown('data-backup-lamp-failed')).toBe(true)
+    expect(text('data-backup-trouble')).toBe(t.backupOverdue)
+    // The lamp does not claim a failure nobody saw.
+    expect(root.querySelector('[data-backup-lamp-failed]')?.getAttribute('aria-label')).toBe(t.backupOverdue)
+  })
+
+  it('shows why on the card when the press itself fails', async () => {
+    const snapshots = [{ name: 'a.tar.gz', size: 1, createdAt: ISO }]
+    routes.set('/api/backup/list', { snapshots, lastRunAt: ISO, lastFailure: null, overdue: false } satisfies BackupListWire)
+    wireLists(root, {})
+    await settle()
+    expect(shown('data-backup-lamp-failed')).toBe(false)
+    // `/api/backup/run` is not routed here, so the press is refused; the list now carries the reason.
+    routes.set('/api/backup/list', {
+      snapshots, lastRunAt: ISO, lastFailure: { at: ISO, message: 'EACCES' }, overdue: false,
+    } satisfies BackupListWire)
+    root.querySelector<HTMLButtonElement>('[data-backup-run]')!.click()
+    await settle()
+    expect(shown('data-backup-lamp-failed')).toBe(true)
+    expect(text('data-backup-trouble')).toContain('EACCES')
+    expect(root.querySelector('[data-backup-lamp-failed]')?.getAttribute('aria-label')).toBe(t.backupLastFailed)
+  })
+
+  it('turns the lamp over once one exists', async () => {
+    routes.set('/api/backup/list', {
+      snapshots: [{ name: 'a.tar.gz', size: 1, createdAt: ISO }], lastRunAt: ISO, lastFailure: null, overdue: false,
     } satisfies BackupListWire)
     wireLists(root, {})
     await settle()
     expect(shown('data-backup-lamp-some')).toBe(true)
     expect(shown('data-backup-lamp-none')).toBe(false)
+    expect(shown('data-backup-lamp-failed')).toBe(false)
+    expect(shown('data-backup-trouble')).toBe(false)
   })
 })
 
@@ -268,7 +316,7 @@ describe('a question that broke', () => {
     await settle()
     expect(shown('data-backup-failed')).toBe(true)
     routes.set('/api/backup/list', {
-      snapshots: [{ name: 'a.tar.gz', size: 1, createdAt: ISO }], lastRunAt: ISO,
+      snapshots: [{ name: 'a.tar.gz', size: 1, createdAt: ISO }], lastRunAt: ISO, lastFailure: null, overdue: false,
     } satisfies BackupListWire)
     root.querySelector<HTMLButtonElement>('[data-load-retry]')?.click()
     await settle()

@@ -120,6 +120,34 @@ let running: Promise<Snapshot> | null = null
 /** Set once the owner has confirmed deleting this blog from Cloudflare (`stopBackups`). */
 let stopped = false
 
+/**
+ * The last run that failed, until one succeeds.
+ *
+ * ⚠️ IN MEMORY, AND `backupOverdue` IS WHY THAT IS ENOUGH. There is no state table (`lastRunAt`),
+ * and a restart forgets this. A schedule that is still failing fails again two minutes after the
+ * restart and sets it again; one that never gets to run at all is caught by the snapshot's own
+ * age, which survives everything. Until 2026-12-25 neither existed: a scheduled backup that
+ * failed left "Last run: <an old date>" on the card with no lamp, so the only sign that the
+ * copies had stopped was a date nobody had a reason to read twice.
+ */
+export type BackupFailure = { at: string; message: string }
+let lastFailure: BackupFailure | null = null
+export const lastBackupFailure = (): BackupFailure | null => lastFailure
+
+/**
+ * What went wrong, in a line the log can hold.
+ *
+ * Bun reports a refused open as `EACCES: permission denied, open '<1,024 NUL bytes>'` when the
+ * file was being written through a sink (measured 2026-12-25, Bun 1.3.14): the server log grew a
+ * kilobyte of NULs and the activity row was cut at the first one, so neither named a file. The
+ * NULs go, and the snapshot being written is named instead, which is the half this module knows.
+ */
+export function failureText(error: unknown, name: string): string {
+  // …and the empty quotes they leave behind, which read as a file with no name.
+  const said = (error instanceof Error ? error.message : String(error)).replace(/\0+/g, '').replace(/\s*''$/, '').trim()
+  return `writing ${name} to the snapshot store: ${said || 'unknown error'}`
+}
+
 /** `manual` unless the schedule says otherwise: every caller but `maybeRunBackup` is a person. */
 export function runBackup(kind: SnapshotKind = 'manual'): Promise<Snapshot> {
   if (stopped) return Promise.reject(new Error('backups are stopped: this blog is being deleted'))
@@ -127,6 +155,24 @@ export function runBackup(kind: SnapshotKind = 'manual'): Promise<Snapshot> {
   // their own, and two at once opened and truncated the same file.
   running ??= takeSnapshot(kind).finally(() => { running = null })
   return running
+}
+
+/** How long past its interval a scheduled snapshot may be before the card says so. */
+const OVERDUE_GRACE_MS = 3 * 3_600_000
+
+/**
+ * The schedule is on and its newest snapshot is older than the interval allows.
+ *
+ * The clock asks every hour and two minutes after a start, so three hours past due is not a
+ * machine that was asleep: it is a schedule that is not producing copies. Derived from the
+ * files, like `lastRunAt`, so it is true after a restart and on a runtime that forgets memory.
+ */
+export function backupOverdue(
+  backups: { enabled: boolean; intervalDays: number }, snapshots: Snapshot[], now = Date.now(),
+): boolean {
+  if (!backups.enabled) return false
+  const last = snapshots.find((s) => snapshotKind(s.name) === 'scheduled')?.createdAt
+  return last !== undefined && now - Date.parse(last) > backups.intervalDays * 86_400_000 + OVERDUE_GRACE_MS
 }
 
 /**
@@ -149,7 +195,15 @@ async function takeSnapshot(kind: SnapshotKind): Promise<Snapshot> {
   // All or nothing (`ArchivePort.writeKept`): a failure leaves neither this name nor a half-written
   // file behind. A half-written archive is worse than none: it counts towards retention and it
   // looks like a backup until the day someone opens it.
-  const size = await withArchiveRetry(async () => writeKept(name, await archiveStream(settings)))
+  let size: number
+  try {
+    size = await withArchiveRetry(async () => writeKept(name, await archiveStream(settings)))
+  } catch (error) {
+    // Every door fails through here: the clock, the button, MCP `run_backup`.
+    lastFailure = { at: new Date().toISOString(), message: failureText(error, name) }
+    throw new Error(lastFailure.message, { cause: error })
+  }
+  lastFailure = null
 
   const { keep } = (await getSettings()).backups
   for (const old of prunable((await listSnapshots()).map((s) => s.name), kind, keep)) {
