@@ -1,4 +1,4 @@
-// A snapshot that cannot be written says which file, in words an owner can read.
+// A snapshot that cannot be written says where, in words an owner can read.
 //
 // Reproduced 2026-12-25 with the backups directory made read-only: the scheduled backup's failure
 // reached the log and the owner's activity list as "EACCES: permission denied, open '" followed by
@@ -22,7 +22,7 @@ afterAll(async () => {
 const body = (): ReadableStream<Uint8Array> => new Response('snapshot bytes').body as ReadableStream<Uint8Array>
 
 describe('writeKept into a directory it may not write to', () => {
-  it('fails with the file named and no control character in the message', async () => {
+  it('fails with the folder named and no control character in the message', async () => {
     await rm(DIR, { recursive: true, force: true })
     await mkdir(DIR, { recursive: true })
     await chmod(DIR, 0o555)
@@ -33,7 +33,8 @@ describe('writeKept into a directory it may not write to', () => {
     const message = (error as Error).message
     expect([...message].filter((ch) => ch.charCodeAt(0) < 32)).toEqual([])
     expect(message).toContain('EACCES')
-    expect(message).toContain('quire-2026-12-25.tar.gz.part')
+    // The folder, not the file: the caller names the snapshot (`server/backup.ts`).
+    expect(message).toBe(`EACCES: cannot write to ${DIR}`)
     expect(await readdir(DIR)).toEqual([])
   })
 

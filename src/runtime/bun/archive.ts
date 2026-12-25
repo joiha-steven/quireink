@@ -51,12 +51,13 @@ async function pump(body: ReadableStream<Uint8Array>, path: string): Promise<num
 
 /**
  * Bun's file writer reports the path it could not open as a run of NUL bytes (1.3.14). That
- * message goes to the log and to the owner's activity list, so the file is named here instead.
+ * message goes to the log and to the owner's activity list, so the FOLDER is named here instead:
+ * `server/backup.ts` already says which snapshot, and the name twice reads as two files.
  */
-function named(error: unknown, path: string): unknown {
+function named(error: unknown, dir: string): unknown {
   if (!(error instanceof Error) || !error.message.includes('\u0000')) return error
   const code = 'code' in error && typeof error.code === 'string' ? error.code : 'write failed'
-  return new Error(`${code}: cannot write ${path}`, { cause: error })
+  return new Error(`${code}: cannot write to ${dir}`, { cause: error })
 }
 
 export const listKept: ArchivePort['listKept'] = async () => {
@@ -113,7 +114,7 @@ export const writeKept: ArchivePort['writeKept'] = async (name, body) => {
   } catch (error) {
     await body.cancel().catch(() => undefined)
     await rm(part, { force: true })
-    throw named(error, part)
+    throw named(error, dir)
   }
 }
 

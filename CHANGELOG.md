@@ -49,9 +49,9 @@
 - **The analytics page of an oddly named address opens.** Asking for one page's numbers by a
   name such as `__proto__` answered 500.
 
-- **A backup that cannot be written says which file.** When the backups folder was not
-  writable, the message in the log and in the activity list was several hundred NUL bytes where
-  the file name belongs. It names the file.
+- **A backup that cannot be written says which folder.** The message names the snapshot it was
+  writing and the folder that refused it, once each, in the log, the activity list and the backup
+  card.
 
 - **A backup cut short by a restart leaves nothing behind for long.** A server stopped in the
   middle of a backup left a half-written file in the backups folder that no screen lists and
