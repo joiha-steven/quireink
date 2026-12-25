@@ -8,7 +8,8 @@
 import { timingSafeEqual } from 'node:crypto'
 import { Hono } from 'hono'
 import { one } from '@/store/query'
-import { savePost, getPost } from '@/content/posts'
+import { savePost, getPost, isDerivedExcerpt } from '@/content/posts'
+import { getSettings } from '@/content/settings'
 import { savePage, getPage } from '@/content/pages'
 import { saveNote, getNote } from '@/content/notes'
 import { RESERVED_SLUGS, saveUnique } from '@/content/slugs'
@@ -26,7 +27,6 @@ import { storageWritable } from '@/runtime/impl/blob'
 import { APP_VERSION } from '@/version'
 import { maxImportBytes } from '@/web/body-cap'
 import { ownerRouter } from '@/web/guard'
-import { deriveExcerpt } from '@/utils'
 
 
 /** Per-IP cap on the cron tick. See the comment at the route for why it needs one. */
@@ -160,6 +160,7 @@ export function opsRoutes() {
     // title and date, is not imported a second time.
     const unparseable = (d: string | undefined) => d !== undefined && Number.isNaN(Date.parse(d))
     const sameDate = (a: string, b: string | undefined) => b !== undefined && b !== parsedAt && Date.parse(a) === Date.parse(b)
+    const { excerptLength } = await getSettings()
     for (const { slug, path, ...rest } of result.posts) {
       if (unparseable(rest.date)) { skipped++; continue }
       const here = await getPost(slug)
@@ -170,7 +171,7 @@ export function opsRoutes() {
       // An excerpt the PARSER derived is not one the writer wrote: handed over as written, it was
       // frozen and never followed the body again (2026-11-03). Empty, `savePost` derives it at
       // this blog's own length and keeps it derived.
-      const excerpt = rest.excerpt === deriveExcerpt(rest.content) ? '' : rest.excerpt
+      const excerpt = isDerivedExcerpt(rest.excerpt, rest.content, excerptLength) ? '' : rest.excerpt
       const finalSlug = await saveUnique(slug, (s) => savePost({ ...rest, excerpt, slug: s }))
       redirects += await redirectOldPath(path, finalSlug)
       importedPosts += 1

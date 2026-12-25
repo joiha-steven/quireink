@@ -15,7 +15,7 @@ import { ChunkList, DelimStack, processEmphasis, scanDelims, type Chunk, type De
 import { inlineLinkTail, linkLabelLength, unescapeString } from './inline-link'
 import { normalizeLabel, type LinkDefs } from './link-ref'
 import { linkifyAll } from './gfm-autolink'
-import { mathAt, penAt, type PenKind } from './inline-pen'
+import { mathAt, penAt, type PenEnds, type PenKind } from './inline-pen'
 const ESCAPABLE = /[!-/:-@[-`{-~]/
 
 /** An open `[` or `![`, waiting for the `]` that may turn it into a link. */
@@ -40,6 +40,7 @@ export class InlineParser {
   private delims = new DelimStack()
   private brackets: Bracket | null = null
   private defs: LinkDefs
+  private penEnds: PenEnds = {}
 
   constructor(text: string, defs: LinkDefs = new Map()) {
     this.text = text
@@ -126,7 +127,7 @@ export class InlineParser {
    * not pair with one outside it.
    */
   private pen(kind: PenKind): boolean {
-    const m = penAt(kind, this.text, this.pos)
+    const m = penAt(kind, this.text, this.pos, this.penEnds)
     if (!m) return false
     this.list.push({ type: kind, ink: m.ink, raw: m.raw, children: parseInline(m.inner, this.defs) })
     this.pos += m.length

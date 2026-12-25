@@ -4,7 +4,7 @@
 
 import type { Post, PostWithContent } from '@/types'
 import { collapseBlob, expandBlob } from '@/media/blob'
-import { slugify, titleSlug, deriveExcerpt, legacyExcerpt, clampExcerpt, isPublicallyVisible, readingMinutes } from '@/utils'
+import { slugify, titleSlug, deriveExcerpt, formerExcerpts, clampExcerpt, isPublicallyVisible, readingMinutes } from '@/utils'
 import { slugFromWords } from '@/content/untitled'
 import { accentedWords, keepsAccents } from '@/accent'
 import { ensureSlugFree } from '@/content/slugs'
@@ -164,7 +164,7 @@ export async function getPost(slug: string): Promise<PostWithContent | null> {
 
 /** Whether `excerpt` is exactly what `content` derives — under today's rule or the older one. */
 export function isDerivedExcerpt(excerpt: string, content: string, excerptWords: number): boolean {
-  return [excerptWords, 50].some((n) => excerpt === deriveExcerpt(content, n) || excerpt === legacyExcerpt(content, n))
+  return [excerptWords, 50].some((n) => excerpt === deriveExcerpt(content, n) || formerExcerpts(content, n).includes(excerpt))
 }
 
 // Normalize input into a complete Post + content pair. `excerptWords` sets the

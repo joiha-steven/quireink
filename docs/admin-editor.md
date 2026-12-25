@@ -114,6 +114,15 @@ that file first; this one only adds what is true here.
   would have said ok. `MAY_DIFFER` is empty now; an entry added to it carries a BEHAVIOUR it belongs to, both counts are bounded, and
   what it publishes after a save is pinned in `golden/editor/` and compared byte for byte —
   the same shape `src/render/golden.test.ts` uses for its divergences from 1.x.
+  ⚠️ **And the corpus is Markdown, so it never holds what only an editor can hand over:**
+  characters typed as prose that spell notation. `[a-z\]`, `$$$$ is dear, $$ is fair` and a
+  `++` on each side of a line break each saved as a formula or a pen stroke in place of the
+  words, because the escaper sees one text node and the parser reads the paragraph. So a run
+  whose own text could pair is read back before it is trusted, and written in a second
+  spelling when the notation that returns is not the notation in the document
+  (`inlineRun` in `md/to-markdown.ts`); `md/read-back.test.ts` types at random and counts.
+  The same file of the corpus test holds a third law, that the SUMMARY does not move on a
+  save, with the two fixtures where it still does named and explained.
 - **Keyboard: one table, in `admin-shared/keys.ts`**, read by the handlers AND by the Help screen, so a
   chord cannot move without the printed sheet following it. The editor's own table is
   [`editor/keymap.ts`](../src/admin/editor/keymap.ts) — every chord it answers, in one place,
