@@ -121,6 +121,7 @@ export function verdict(error: unknown, s: ReturnType<typeof adminT>): { status:
   if (error instanceof ArchiveFault) {
     if (why === 'needs-key') return { status: 422, message: s.setupRestoreNeedsKey }
     if (['no-matching-key', 'bad-identity', 'bad-kdf'].includes(why)) return { status: 422, message: s.setupRestoreWrongKey }
+    if (why.startsWith('owners:')) return { status: 422, message: s.setupRestoreTwoAccounts }
     return { status: 422, message: s.setupRestoreBad }
   }
   // A gzip that will not inflate, or a tar that ends early: the file, not the server.

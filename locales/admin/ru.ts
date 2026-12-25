@@ -1505,6 +1505,7 @@ const ru = {
   setupRestoreNeedsKey: 'Эта копия зашифрована. Укажите ключ из файла ключа или парольную фразу.',
   setupRestoreWrongKey: 'Этот ключ или парольная фраза не открывает эту копию.',
   setupRestoreBad: 'Этот файл не резервная копия Quire Ink, либо он повреждён или обрезан. Ничего не сохранено.',
+  setupRestoreTwoAccounts: 'В этой резервной копии больше одной учётной записи, а у блога она одна. Ничего не сохранено. В старом блоге их покажет `bun run user list`; см. «Starting a new blog from a backup» в docs/backups.md.',
   setupRestoreFailed: 'Копию не удалось загрузить, ничего не сохранено: {why}',
   setupRestoreBusy: 'Прямо сейчас в этот блог загружается копия.',
   setupRestoreSending: 'Отправка копии: {percent} %',

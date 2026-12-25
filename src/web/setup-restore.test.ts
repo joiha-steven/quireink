@@ -23,6 +23,7 @@ import { tarEntries, tarStream, type TarEntry } from '@/server/tar'
 import { resetLimits } from '@/server/rate-limit'
 import { resetSetupToken, setupToken } from '@/server/setup-token'
 import { holdingForClaim, loadBackupIntoEmptyBlog } from '@/server/load-backup'
+import { adminT } from '@/i18n/admin-i18n'
 
 const ROOT = join(process.cwd(), '.tmp/test-setup-restore')
 const PASS = 'a passphrase somebody would actually type'
@@ -257,5 +258,139 @@ describe('a claim and a load, never both', () => {
     expect(count('posts')).toBe(0)
     // Released: the load goes in now.
     expect((await load(PLAIN)).status).toBe(200)
+  })
+})
+
+// ----- 2026-12-25: what a hostile archive, and a stranger before the claim, could still do --------
+
+/** The plain archive with one table's lines passed through `edit`, and the manifest told the truth. */
+async function retabled(entry: string, edit: (lines: string[]) => string[]): Promise<Uint8Array> {
+  let rows = 0
+  let sha256 = ''
+  const [kind, file] = entry.split('/') as [string, string]
+  const table = file.replace(/\.jsonl$/, '')
+  // Two passes: the manifest comes first in the archive and has to state what the second pass writes.
+  await rewritten((name, bytes) => {
+    if (name !== entry) return bytes
+    const lines = edit(new TextDecoder().decode(bytes).split('\n').filter((l) => l !== ''))
+    const out = new TextEncoder().encode(lines.map((l) => `${l}\n`).join(''))
+    rows = lines.length
+    sha256 = new Bun.CryptoHasher('sha256').update(out).digest('hex')
+    return out
+  })
+  return rewritten((name, bytes) => {
+    if (name === entry) return new TextEncoder().encode(edit(new TextDecoder().decode(bytes).split('\n').filter((l) => l !== '')).map((l) => `${l}\n`).join(''))
+    if (name !== 'manifest.json') return bytes
+    const manifest = JSON.parse(new TextDecoder().decode(bytes)) as { databases: Record<string, { tables: { name: string; rows: number; sha256: string }[] }> }
+    const t = manifest.databases[kind]!.tables.find((x) => x.name === table)!
+    t.rows = rows
+    t.sha256 = sha256
+    return new TextEncoder().encode(JSON.stringify(manifest))
+  })
+}
+
+/** One raw ustar entry appended to the plain archive: a name the writer here would never produce. */
+function withEntry(name: string, body: string): Uint8Array {
+  const tar = new Uint8Array(gunzipSync(PLAIN))
+  const h = new Uint8Array(512)
+  const put = (at: number, text: string): void => { h.set(new TextEncoder().encode(text), at) }
+  put(0, name)
+  put(100, '0000644\0')
+  put(124, `${body.length.toString(8).padStart(11, '0')}\0`)
+  put(156, '0')
+  put(257, 'ustar\x0000')
+  h.fill(0x20, 148, 156)
+  put(148, `${h.reduce((n, b) => n + b, 0).toString(8).padStart(6, '0')}\0 `)
+  const data = new Uint8Array(512)
+  data.set(new TextEncoder().encode(body))
+  return new Uint8Array(gzipSync(Buffer.concat([tar.subarray(0, tar.length - 1024), h, data, new Uint8Array(1024)])))
+}
+
+const usersColumn = (line: string, column: string, value: unknown): string => {
+  const columns = (db().query('select name from pragma_table_info(?) order by cid').all('users') as { name: string }[]).map((c) => c.name)
+  const row = JSON.parse(line) as unknown[]
+  row[columns.indexOf(column)] = value
+  return JSON.stringify(row)
+}
+
+describe('an archive with more in it than one owner\'s blog', () => {
+  it('a second account is refused: nothing lists accounts, so nobody would ever see it', async () => {
+    const two = await retabled('content/users.jsonl', (lines) => [
+      lines[0]!, usersColumn(usersColumn(usersColumn(lines[0]!, 'id', 2), 'username', 'ghost'), 'email', 'ghost@example.com'),
+    ])
+    const res = await load(two)
+    expect(res.status).toBe(422)
+    // Its own sentence: a blog from before the one-account guard can hold two, and its owner's
+    // real backup must not be told it is "not a backup, or damaged".
+    const page = await res.text()
+    expect(page).toContain(adminT('en').setupRestoreTwoAccounts)
+    expect(page).not.toContain(adminT('en').setupRestoreBad)
+    expect(noUsersYet()).toBe(true)
+    expect(count('posts')).toBe(0)
+    expect(existsSync(join(process.env.STORAGE_LOCAL_DIR!, 'media', 'photo.webp'))).toBe(false)
+  })
+})
+
+describe('a manifest that repeats itself', () => {
+  it('is refused before the live schema is asked about each entry', async () => {
+    const repeated = await rewritten((name, bytes) => {
+      if (name !== 'manifest.json') return bytes
+      const manifest = JSON.parse(new TextDecoder().decode(bytes)) as { databases: { content: { tables: { name: string }[] } } }
+      const users = manifest.databases.content.tables.find((t) => t.name === 'users')!
+      for (let i = 0; i < 2000; i++) manifest.databases.content.tables.push(users)
+      return new TextEncoder().encode(JSON.stringify(manifest))
+    })
+    const res = await load(repeated)
+    expect(res.status).toBe(422)
+    expect(noUsersYet()).toBe(true)
+    expect(count('posts')).toBe(0)
+  })
+})
+
+describe('a stranger before the claim', () => {
+  it('cannot shut the door with a notebook code or a webmention: both are a visit to an empty blog', async () => {
+    expect((await app.request('/api/pen/code', { method: 'POST' })).status).toBe(201)
+    const mention = await app.request('/webmention', {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'source=http://elsewhere.example/x&target=http://localhost:3000/x',
+    })
+    expect(mention.status).toBe(202)
+    expect(count('reader_keys') + count('webmentions')).toBe(2)
+    expect((await load(PLAIN)).status).toBe(200)
+    // The archive's own rows took their place: the source had neither.
+    expect(count('reader_keys') + count('webmentions')).toBe(0)
+    expect(count('posts')).toBe(SOURCE_POSTS)
+  })
+})
+
+describe('an archive that is wrong is said to be wrong, not the server', () => {
+  it('a row the schema refuses, a line that is not a row, and a name the store cannot hold: 422 each, and the blog empty', async () => {
+    const cases: Uint8Array[] = [
+      await retabled('content/users.jsonl', (lines) => [usersColumn(lines[0]!, 'password_hash', null)]),
+      await retabled('content/users.jsonl', () => ['{{{']),
+      await retabled('content/users.jsonl', (lines) => [JSON.stringify((JSON.parse(lines[0]!) as unknown[]).slice(1))]),
+      // What SQLite itself says of a value: `datatype mismatch` for text in an integer key, and
+      // the store's own refusal of a value that is no column value (an object, an array).
+      await retabled('content/users.jsonl', (lines) => [usersColumn(lines[0]!, 'id', 'abc')]),
+      await retabled('content/users.jsonl', (lines) => [usersColumn(lines[0]!, 'username', { a: 1 })]),
+      await retabled('content/users.jsonl', (lines) => [usersColumn(lines[0]!, 'username', [1, 2])]),
+      await retabled('content/users.jsonl', (lines) => [usersColumn(lines[0]!, 'id', { $b64: 'AAEC' })]),
+      await retabled('content/users.jsonl', (lines) => [JSON.stringify([...(JSON.parse(lines[0]!) as unknown[]), 1, 2])]),
+      await retabled('content/users.jsonl', (lines) => [usersColumn(lines[0]!, 'id', 1e300)]),
+      await retabled('content/users.jsonl', () => ['7']),
+      withEntry('uploads/private/kept-apart', 'x'),
+      withEntry('uploads/media/photo.webp/inside', 'x'),
+    ]
+    for (const [at, archive] of cases.entries()) {
+      freshInstall()
+      const res = await load(archive)
+      const page = await res.text()
+      expect(`case ${at}: ${res.status}`).toBe(`case ${at}: 422`)
+      // The server's own paths are nobody's business on a screen a setup code opens.
+      expect(page).not.toContain(process.env.STORAGE_LOCAL_DIR!)
+      expect(noUsersYet()).toBe(true)
+      expect(count('posts')).toBe(0)
+      expect(existsSync(join(process.env.STORAGE_LOCAL_DIR!, 'media', 'photo.webp'))).toBe(false)
+    }
   })
 })

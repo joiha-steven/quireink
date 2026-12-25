@@ -1505,6 +1505,7 @@ const de = {
   setupRestoreNeedsKey: 'Diese Sicherung ist verschlüsselt. Geben Sie den Schlüssel aus der Schlüsseldatei oder die Passphrase an.',
   setupRestoreWrongKey: 'Dieser Schlüssel oder diese Passphrase öffnet diese Sicherung nicht.',
   setupRestoreBad: 'Diese Datei ist keine Quire-Ink-Sicherung, oder sie ist beschädigt oder unvollständig. Nichts wurde behalten.',
+  setupRestoreTwoAccounts: 'Diese Sicherung enthält mehr als ein Konto, und ein Blog hat eines. Nichts wurde behalten. Im alten Blog nennt `bun run user list` sie; siehe „Starting a new blog from a backup“ in docs/backups.md.',
   setupRestoreFailed: 'Die Sicherung konnte nicht geladen werden, und nichts wurde behalten: {why}',
   setupRestoreBusy: 'Gerade wird eine Sicherung in dieses Blog geladen.',
   setupRestoreSending: 'Die Sicherung wird gesendet: {percent} %',
