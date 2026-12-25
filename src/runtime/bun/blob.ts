@@ -62,6 +62,8 @@ export function resolveSafe(pathname: string): string {
   const base = storeDir()
   const abs = path.resolve(base, pathname)
   if (abs !== base && !abs.startsWith(base + path.sep)) throw new Error(`Invalid blob path: ${pathname}`)
+  // Asked again of the path as RESOLVED: `media/../private/x` is `private/x` by the time it is opened.
+  if (isReservedBlobPath(path.relative(base, abs).split(path.sep).join('/'))) throw new Error(`Invalid blob path: ${pathname}`)
   return abs
 }
 

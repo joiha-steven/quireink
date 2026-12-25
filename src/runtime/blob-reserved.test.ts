@@ -34,3 +34,22 @@ describe('`private/` at the top of the blob store is never an upload', () => {
     expect((await blob.read('media/a.jpg')).toString()).toBe('pixels')
   })
 })
+
+// Audit 2026-12-25: the line was drawn on the pathname as written. `media/../private/x` names the
+// same file and passed, and so did `Private/x` on a filesystem that does not tell the two apart.
+describe('`private/` is reserved however the path spells it', () => {
+  it('folds the case of the top segment', () => {
+    for (const p of ['Private/x', 'PRIVATE', 'pRiVaTe/aside/x.json']) expect(isReservedBlobPath(p)).toBe(true)
+  })
+
+  it('is refused on Bun when reached through `..` or `.`', async () => {
+    const attempt = (f: () => unknown) => (async () => f())()
+    for (const p of ['media/../private/backups/quire-x.tar.gz', 'media/./../private/backups/quire-x.tar.gz', 'Private/backups/quire-x.tar.gz']) {
+      await expect(attempt(() => blob.read(p))).rejects.toThrow('Invalid blob path')
+      await expect(attempt(() => blob.statSize(p))).rejects.toThrow('Invalid blob path')
+      await expect(attempt(() => blob.del(p))).rejects.toThrow('Invalid blob path')
+    }
+    await expect(attempt(() => blob.put('media/../private/x.txt', Buffer.from('x')))).rejects.toThrow('Invalid blob path')
+    expect((await blob.read('media/../media/a.jpg')).toString()).toBe('pixels')
+  })
+})

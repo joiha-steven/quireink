@@ -9,7 +9,7 @@
 
 import type { FileItem } from '@/types'
 import {
-  uploadFile, expandBlob, collapseBlob, deleteByPathname, listBlobs, bytesOf, type UploadBody,
+  uploadFile, expandBlob, collapseBlob, deleteByPathname, listBlobs, bytesOf, isLibraryPath, type UploadBody,
 } from '@/media/blob'
 import { slugify } from '@/utils'
 import { all, run, tx } from '@/store/query'
@@ -176,7 +176,7 @@ export async function registerFilesBatch(
       content_type: i.contentType || 'application/octet-stream',
       uploaded_at: nowMs(),
     }))
-    .filter((r) => /^files\//.test(r.url) && !isSiteIcon(r.url))
+    .filter((r) => isLibraryPath(r.url, 'files') && !isSiteIcon(r.url))
   if (rows.length === 0) return []
   insertRows(rows)
   return rows.map(rowToItem)
