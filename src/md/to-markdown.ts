@@ -22,10 +22,11 @@
 // rule here is: escape a character only where it could START something on the way back in.
 
 import type { Block, Document, Inline, ListItem } from './ast'
-import { mergeText } from './ast'
+import { inlineChildren, mergeText } from './ast'
+import { parseInline } from './inline'
 import { mathToMarkdown } from './math-syntax'
 // The escaping half (2026-09-21). See that file's header for the seam.
-import { closeLabel, escapeText, openLabel } from './to-markdown-escape'
+import { closeLabel, escapeText, flagPairs, openLabel, sawPairs, strictly, watchPairs } from './to-markdown-escape'
 import { isBareAutolink } from './gfm-autolink'
 
 /**
@@ -111,6 +112,59 @@ function inlineToMarkdown(nodes: Inline[], atLineStart = true): string {
   return out
 }
 
+/**
+ * The words under a stroke. Where they begin or end with the stroke's own character the
+ * fence and the words run together, so the run is flagged to be read back (`inlineRun`).
+ */
+function stroke(mark: string, children: Inline[]): string {
+  const inner = inlineToMarkdown(children, false)
+  if (inner.startsWith(mark) || inner.endsWith(mark)) flagPairs()
+  return inner
+}
+
+/**
+ * The notation in a run, in order: each formula with its TeX, each stroke with the notation
+ * and the words it covers, so a stroke that comes back shorter than it was drawn is seen:
+ * `wC++w` underlined was written `++wC++w++` and reopened with the line under `wC` alone.
+ */
+function notation(nodes: readonly Inline[], inStroke = false): string {
+  let out = ''
+  for (const node of nodes) {
+    if (node.type === 'text') out += inStroke ? node.value : ''
+    else if (node.type === 'math') out += `{${node.value}}`
+    else if (node.type === 'ink' || node.type === 'underline' || node.type === 'ring' || node.type === 'strike') out += `${node.type}(${notation(node.children, true)})`
+    else if (node.type === 'image') out += notation(node.alt, inStroke)
+    else out += notation(inlineChildren(node), inStroke)
+  }
+  return out
+}
+
+/**
+ * One whole run of inline content, READ BACK before it is trusted.
+ *
+ * ⚠️ THE ESCAPER SEES ONE TEXT NODE AND THE PARSER SEES THE PARAGRAPH. A formula or a stroke
+ * can be assembled from pieces no single node holds: a bracket here and a backslash there, a
+ * pair of `+` on each side of a line break. So a run that could hold one is parsed again, and
+ * if the formulas and strokes that come back are not the ones in the tree it is written a
+ * second time in the spelling that cannot pair (`strictly`, next door). Kept only when that
+ * reads back right; otherwise the first answer stands, since the difference is something else.
+ *
+ * Asked only of a run whose own TEXT carries a dollar or a doubled pen character (`sawPairs`,
+ * next door), or whose output holds `\[` with a `\]` somewhere after it, whoever wrote either:
+ * a code span and a link label can both supply the closer. So ordinary prose pays one regex
+ * per text node and two `indexOf`, and a page of real pen strokes is not parsed twice.
+ */
+function inlineRun(nodes: Inline[], atLineStart = true): string {
+  watchPairs()
+  const out = inlineToMarkdown(nodes, atLineStart)
+  const opener = out.indexOf('\\[')
+  if (!sawPairs() && (opener === -1 || out.indexOf('\\]', opener) === -1)) return out
+  const wrote = notation(nodes)
+  if (notation(parseInline(out)) === wrote) return out
+  const again = strictly(() => inlineToMarkdown(nodes, atLineStart))
+  return notation(parseInline(again)) === wrote ? again : out
+}
+
 function oneInline(node: Inline, atLineStart: boolean): string {
   switch (node.type) {
     case 'text':
@@ -155,11 +209,11 @@ function oneInline(node: Inline, atLineStart: boolean): string {
     case 'image':
       return `![${labelToMarkdown(node.alt)}](${url(node.url)}${title(node.title)})`
     case 'ink':
-      return delimited('==', `==${node.ink && node.ink !== 'yellow' ? `#${node.ink}` : ''}`, inlineToMarkdown(node.children, false))
+      return delimited('==', `==${node.ink && node.ink !== 'yellow' ? `#${node.ink}` : ''}`, stroke('=', node.children))
     case 'underline':
-      return delimited('++', `++${node.ink ? `#${node.ink}` : ''}`, inlineToMarkdown(node.children, false))
+      return delimited('++', `++${node.ink ? `#${node.ink}` : ''}`, stroke('+', node.children))
     case 'ring':
-      return delimited('@@', `@@${node.ink ? `#${node.ink}` : ''}`, inlineToMarkdown(node.children, false))
+      return delimited('@@', `@@${node.ink ? `#${node.ink}` : ''}`, stroke('@', node.children))
     case 'math':
       // THE DELIMITER THE AUTHOR CHOSE, never a normalised one. Four spellings mean maths on
       // this blog and a save that picks its favourite rewrites a file nobody asked it to
@@ -218,13 +272,14 @@ function blocksToMarkdown(blocks: Block[], ctx: Context): string {
 function oneBlock(node: Block, ctx: Context, apart = false): string {
   switch (node.type) {
     case 'paragraph':
-      return inlineToMarkdown(node.children)
-    case 'heading':
+      return inlineRun(node.children)
+    case 'heading': {
       // An ATX heading is ONE line. A setext heading may span two, and writing its line break
       // through verbatim put the second line in a paragraph of its own, taking the anchor id
       // with it. A space renders the same inside `<h1>`: HTML collapses the newline anyway.
-      return `${'#'.repeat(node.level)} ${inlineToMarkdown(node.children.map((c) =>
+      return `${'#'.repeat(node.level)} ${inlineRun(node.children.map((c) =>
         c.type === 'softbreak' || c.type === 'hardbreak' ? { type: 'text', value: ' ' } as Inline : c), false)}`
+    }
     case 'thematicBreak':
       // ⚠️ `***` INSIDE A LIST ITEM. `- ---` is itself a thematic break, so a rule that was the
       // item left the list on the first save, and after a line of text in a tight item `---` is
@@ -303,7 +358,13 @@ function itemToMarkdown(
  * format, not by this line — and what this engine writes, this engine reads.
  */
 function tableToMarkdown(node: Extract<Block, { type: 'table' }>): string {
-  const cell = (children: Inline[]) => inlineToMarkdown(children, false).replace(/\|/g, '\\|')
+  // ⚠️ ONLY THE PIPE IS MARKED HERE, AND A BACKSLASH MUST NOT BE. `inlineRun` has already
+  // doubled every backslash that is text, and a table row is split on `\|` BEFORE its cells
+  // are read as inline content, so the mark added here is taken off first and what is left is
+  // exactly what `inlineRun` wrote. Doubling backslashes again at this line would put two on
+  // the page for each one typed. `read-back.test.ts` holds `a\]b`, `\\[`, a trailing `\` and
+  // `a\|b` in a cell, as text and as code.
+  const cell = (children: Inline[]) => inlineRun(children, false).split('|').join('\\|')
   const row = (cells: { children: Inline[] }[]) => `| ${cells.map((c) => cell(c.children)).join(' | ')} |`
   const rule = node.align
     .map((a) => (a === 'center' ? ':---:' : a === 'right' ? '---:' : a === 'left' ? ':---' : '---'))
