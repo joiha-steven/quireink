@@ -76,6 +76,13 @@ function expandWith(base: string, s: string): string {
     .replace(/((?:src|href)=["'])((?:media|files)\/[^"']+)/g, (_m, a, p) => `${a}${base}/${p}`)
 }
 
+/**
+ * A store path inside one library, with no `.` or `..` segment. A row is only ever made for one:
+ * `media/../files/x` names a file of the other library, and its row would delete that file on a purge.
+ */
+export const isLibraryPath = (pathname: string, library: 'media' | 'files'): boolean =>
+  pathname.startsWith(`${library}/`) && !/(?:^|\/)\.\.?(?:\/|$)/.test(pathname) && !/[\0\\]/.test(pathname)
+
 // --- Public URL helpers (pure) ---------------------------------------------------
 
 // Deterministic public URL for a pathname (no IO). THE public media URL.

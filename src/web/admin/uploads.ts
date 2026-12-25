@@ -73,6 +73,13 @@ function encodeVariants(urls: string[], originals?: Map<string, Buffer>): void {
 const headOf = (file: File, n: number): Promise<ArrayBuffer> =>
   (file as unknown as { slice: (start: number, end: number) => Blob }).slice(0, n).arrayBuffer()
 
+/**
+ * A file with no bytes. Bun's multipart parser hands an empty part over WITHOUT its name, so a
+ * handler that reads the name threw and the owner got a 500; there is also nothing in it to keep.
+ * Refused by name, like every other refusal here.
+ */
+const isEmpty = (file: File): boolean => file.size === 0
+
 /** Files from a multipart body, under the field name the admin client uses. */
 async function formFiles(c: Context): Promise<File[]> {
   const form = await c.req.formData().catch(() => null)
@@ -232,6 +239,8 @@ export function uploadRoutes() {
   router.post('/api/files/attach', async (c) => {
     const files = await formFiles(c)
     if (files.length === 0) return fail(c, 'No files provided', 400)
+    // The whole batch, as the media route refuses a batch on one bad type.
+    if (files.some(isEmpty)) return fail(c, 'empty_file', 400)
     const oversize = await refuseOversize(c, files)
     if (oversize) return oversize
     // The `File`s themselves, read one at a time inside the batch. This was a `Promise.all` of
@@ -308,6 +317,7 @@ export function uploadRoutes() {
     const form = await c.req.formData().catch(() => null)
     const file = form?.get('file')
     if (!(file instanceof File)) return fail(c, 'No file provided', 400)
+    if (isEmpty(file)) return fail(c, 'empty_file', 400)
     if (!isAllowedFontType(file.name)) return fail(c, 'unsupported_type', 415)
     const oversize = await refuseOversize(c, [file])
     if (oversize) return oversize
