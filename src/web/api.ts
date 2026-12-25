@@ -6,6 +6,7 @@
 // timed and logged because it went through the router, not because its handler remembered
 // to. Same idea as Invariant 4 gating writes by router-group membership.
 
+import { logSafe } from '@/utils'
 import type { Context, MiddlewareHandler } from 'hono'
 import { logActivityError } from '@/server/activity'
 import { errorPage, notFoundPage } from '@/web/listing-page'
@@ -79,20 +80,19 @@ const isApi = (path: string): boolean => path.startsWith('/api/') || path === '/
  * caller's choosing (2026-12-25). C0, DEL, C1 and the two Unicode line separators; everything
  * else, Vietnamese included, is written as it is.
  */
-export function logPath(path: string): string {
-  return path.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, (ch) => encodeURIComponent(ch))
-}
+export const logPath = logSafe
 
 export function errorHandler(): (err: Error, c: Context) => Response | Promise<Response> {
   return (err, c) => {
     const where = `${c.req.method} ${logPath(c.req.path)}`
     // THE CLIENT LEFT, which is not this blog breaking. A body read on a connection that closed
-    // under it throws `AbortError: The connection was closed.`, and the request's own signal is
-    // what tells that apart from a handler that threw: a reader closing the tab while the beacon
-    // is in flight, a scanner hanging up mid-POST. Each one was a stack on the error stream and
-    // an `error` row in the owner's activity log (2026-12-25). Nobody is left to read the
+    // under it throws `AbortError: The connection was closed.`: a reader closing the tab while the
+    // beacon is in flight, a scanner hanging up mid-POST. Each one was a stack on the error stream
+    // and an `error` row in the owner's activity log (2026-12-25). Nobody is left to read the
     // answer; it is a 4xx so the request line stays off the error stream too.
-    if (c.req.raw.signal.aborted) return fail(c, 'Connection closed', 400)
+    // BOTH halves: the signal says the client is gone and the error says that is why this threw.
+    // The signal alone also hid a handler that broke for its own reasons after the client left.
+    if (c.req.raw.signal.aborted && err.name === 'AbortError') return fail(c, 'Connection closed', 400)
     console.error(`[ERROR] ${where}: ${err.message}\n${err.stack ?? ''}`)
     void logActivityError(where, err.message)
     if (isApi(c.req.path)) return c.json({ error: 'Internal error' }, 500)
@@ -123,6 +123,9 @@ export function notFoundHandler(): (c: Context) => Response | Promise<Response> 
 export function wellFormedUrl(): MiddlewareHandler {
   return async (c, next) => {
     if (URL.canParse(c.req.url)) return next()
+    // Refused before the middleware that sets these for every other answer has run.
+    c.header('Cache-Control', 'no-store')
+    c.header('X-Content-Type-Options', 'nosniff')
     return isApi(c.req.path) ? fail(c, 'Bad request', 400) : c.text('Bad request', 400)
   }
 }

@@ -36,7 +36,9 @@
 
 - **One request is one line in the log.** An address containing a line break or a NUL byte was
   written to the log as it came, so a visitor could make the log show a line that never happened
-  and `grep` treated the file as binary. Such characters are written percent-encoded.
+  and `grep` treated the file as binary. Such characters are written percent-encoded. The same
+  holds for what another server says about itself when the fediverse is on: its actor address
+  and its inbox.
 
 - **The AI door answers "not here" when it is off.** With MCP switched off, which is the default,
   its three sign-in addresses answered 503 and wrote an error line for every visit, which reads
@@ -55,7 +57,9 @@
 
 - **A backup cut short by a restart leaves nothing behind for long.** A server stopped in the
   middle of a backup left a half-written file in the backups folder that no screen lists and
-  nothing removed, one for every such stop. The next backup removes any that are over an hour old.
+  nothing removed, one for every such stop. The next backup removes any that are over an hour old:
+  only files named like this blog's own snapshots, never anything else in a shared folder, and a
+  folder it cannot tidy is still backed up to.
 
 - **Start from a backup cannot be blocked by a visitor.** On a blog nobody had claimed yet, one
   notebook code or one webmention from a stranger made every later load answer "not empty", with

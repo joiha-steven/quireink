@@ -24,8 +24,8 @@ beforeEach(() => {
   db().run(`delete from activity_log`)
 })
 
-/** One raw request, and the status line and body that came back. */
-function send(method: string, path: string, host: string | null): Promise<{ status: number; body: string }> {
+/** One raw request, and the status line, headers and body that came back. */
+function send(method: string, path: string, host: string | null): Promise<{ status: number; head: string; body: string }> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
     const socket = connect(server.port ?? 0, '127.0.0.1', () => {
@@ -37,7 +37,8 @@ function send(method: string, path: string, host: string | null): Promise<{ stat
     socket.on('close', () => {
       const text = Buffer.concat(chunks).toString('latin1')
       const status = Number(/^HTTP\/1\.1 (\d+)/.exec(text)?.[1] ?? 0)
-      resolve({ status, body: text.slice(text.indexOf('\r\n\r\n') + 4) })
+      const cut = text.indexOf('\r\n\r\n')
+      resolve({ status, head: text.slice(0, cut).toLowerCase(), body: text.slice(cut + 4) })
     })
     setTimeout(() => socket.destroy(), 3000)
   })
@@ -52,6 +53,9 @@ describe('a Host header that names no host', () => {
         try {
           const res = await send('GET', path, host)
           expect(res.status).toBe(400)
+          // Refused before the middleware that sets these on every other answer.
+          expect(res.head).toContain('\r\ncache-control: no-store')
+          expect(res.head).toContain('\r\nx-content-type-options: nosniff')
           expect(res.body).not.toMatch(/\bat \S+ \(|\.ts:\d+/)
           // The API's refusal is its typed one; a page's is plain words.
           expect(res.body).toBe(path.startsWith('/api/') ? '{"success":false,"error":"Bad request"}' : 'Bad request')

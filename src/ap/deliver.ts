@@ -4,6 +4,7 @@
 // `safeFetch` — the same SSRF guard, manual redirect re-validation and 15-second budget the
 // webmention verifier uses — because every URL it dials was chosen by a stranger.
 
+import { logSafe } from '@/utils'
 import { safeFetch, readTextCapped } from '@/server/safe-fetch'
 import { signAs } from '@/ap/keys'
 import { delivered, due, failed, type Delivery } from '@/ap/store'
@@ -173,7 +174,7 @@ export async function deliverDue(
     bad += 1
     if (why.startsWith('refused ') || why === 'no key') {
       delivered(d.id)
-      console.error(`[ERROR] ap.deliver ${d.inbox}: ${why}, dropped`)
+      console.error(`[ERROR] ap.deliver ${logSafe(d.inbox)}: ${logSafe(why)}, dropped`)
       continue
     }
     failed(d.id, d.attempts, why)

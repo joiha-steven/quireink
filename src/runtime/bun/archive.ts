@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readdir, rename, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import type { ArchivePort } from '@/runtime/ports'
+import { isSnapshotName } from '@/server/backup'
 
 /** Beside the data by default, so one volume holds both. Read at use: the tests move it. */
 export const snapshotsDir = (): string =>
@@ -85,14 +86,25 @@ const ABANDONED_MS = 3_600_000
  * A process killed mid-backup cannot run the `catch` that removes its `.part`, and a `.part` is
  * not a snapshot name, so nothing lists it, prunes it or shows it: each one stayed on the disk at
  * whatever size it had reached. The next backup clears them, by age, so one being written right
- * now by another request is left alone.
+ * now by another request is left alone, and by name, so nothing that is not a snapshot's is touched.
  */
 async function clearAbandoned(dir: string): Promise<void> {
-  for (const name of await readdir(dir)) {
-    if (!name.endsWith('.part')) continue
-    const path = join(dir, name)
-    const info = await stat(path).catch(() => null)
-    if (info?.isFile() && Date.now() - info.mtimeMs > ABANDONED_MS) await rm(path, { force: true })
+  // A courtesy, never a reason to have no backup: a folder that cannot be listed or a leftover
+  // that cannot be removed is said in one line and the snapshot is written all the same.
+  const said = (error: unknown): void =>
+    console.warn(`[WARN] archive.clearAbandoned: ${error instanceof Error ? error.message : String(error)}`)
+  const names = await readdir(dir).catch((error: unknown) => { said(error); return [] })
+  for (const name of names) {
+    // OURS ONLY. The folder is the installer's choice and may be shared: a `.part` whose name
+    // is not a snapshot's is someone else's file (the rule `backup-offsite.ts` prunes by).
+    if (!name.endsWith('.part') || !isSnapshotName(name.slice(0, -'.part'.length))) continue
+    // Each on its own, so one that will not go does not shelter the others.
+    try {
+      const path = join(dir, name)
+      if (Date.now() - (await stat(path)).mtimeMs > ABANDONED_MS) await rm(path)
+    } catch (error) {
+      said(error)
+    }
   }
 }
 

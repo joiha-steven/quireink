@@ -16,7 +16,7 @@ import { readTextCapped, safeFetch } from '@/server/safe-fetch'
 import { all, one, run } from '@/store/query'
 import { nowMs, toIso } from '@/store/db'
 import type { Note } from '@/types'
-import { stripTags } from '@/utils'
+import { logSafe, stripTags } from '@/utils'
 
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>
 
@@ -88,7 +88,7 @@ export async function sendWebmention(
 export function afterNoteSaved(meta: Note, site: string): void {
   if (!meta.sourceUrl || meta.status !== 'published' || !site) return
   void sendWebmention(`${site}/notes/${meta.slug}`, meta.sourceUrl).then((r) => {
-    if (r === 'failed') console.error(`[ERROR] webmention: could not reach ${meta.sourceUrl}`)
+    if (r === 'failed') console.error(`[ERROR] webmention: could not reach ${logSafe(meta.sourceUrl ?? '')}`)
   })
 }
 

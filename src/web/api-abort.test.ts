@@ -74,6 +74,39 @@ describe('a connection closed before the body arrived', () => {
     }
   }
 
+  // The signal alone is not the test. A handler that breaks for its own reasons AFTER the client
+  // left was swallowed with it: no stack, no row, a 400 on the request line.
+  it('a real fault thrown after the client left is still an error', async () => {
+    const app = createApp()
+    app.get('/api/slow-then-broken-for-test', async () => {
+      await Bun.sleep(300)
+      throw new Error('SQLITE_CORRUPT: a real fault')
+    })
+    const slow = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: app.fetch })
+    const errors = spyOn(console, 'error').mockImplementation(() => undefined)
+    const lines = spyOn(console, 'log').mockImplementation(() => undefined)
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const socket = connect(slow.port ?? 0, '127.0.0.1', () => {
+          socket.write('GET /api/slow-then-broken-for-test HTTP/1.1\r\nhost: 127.0.0.1\r\n\r\n')
+          setTimeout(() => { socket.destroy(); resolve() }, 80)
+        })
+        socket.on('error', reject)
+      })
+      const logged = (): boolean => errors.mock.calls.some((call) => String(call[0]).includes('SQLITE_CORRUPT: a real fault'))
+      for (let i = 0; i < 100 && !logged(); i += 1) await Bun.sleep(20)
+      expect(logged()).toBe(true)
+      for (let i = 0; i < 50 && errorRows() === 0; i += 1) await Bun.sleep(10)
+      expect(errorRows()).toBe(1)
+      // A 500 on the request line, which the logger writes to the error stream.
+      expect([...errors.mock.calls, ...lines.mock.calls].some((call) => /GET \/api\/slow-then-broken-for-test 500 /.test(String(call[0])))).toBe(true)
+    } finally {
+      errors.mockRestore()
+      lines.mockRestore()
+      void slow.stop(true)
+    }
+  })
+
   it('a handler that throws on its own is still an error', async () => {
     const errors = spyOn(console, 'error').mockImplementation(() => undefined)
     try {
