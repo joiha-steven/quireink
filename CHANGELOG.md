@@ -24,6 +24,27 @@
   post scheduled, the last label broke in two inside its own button in Russian, and Spanish was 3px
   too wide. The middle chip has its own short word, as the other two already had.
 
+- **Start from a backup cannot be blocked by a visitor.** On a blog nobody had claimed yet, one
+  notebook code or one webmention from a stranger made every later load answer "not empty", with
+  no screen to clear it. What a visitor leaves there is replaced by the archive, as a pageview
+  already was.
+
+- **A backup holding two accounts is refused, and says so.** It used to load, and the second
+  account could sign in with its own password while no screen listed it. A blog has one account.
+  A blog begun before 2.2.8 could hold a second one; its backup restores with
+  `scripts/restore.ts`.
+
+- **A webmention checked late cannot change another one.** A check still waiting on a slow site
+  while a backup was loaded could rewrite the quote of a restored mention that had its number.
+
+- **A damaged backup is called a damaged backup.** Several kinds of broken archive answered
+  "server error", some with the server's upload folder in the message. They answer as a wrong
+  archive now, and the blog is left empty either way, as it was before.
+
+- **Loading a backup holds far less memory.** Unpacking kept everything one piece of the upload
+  expanded to: 474 MiB for 512 MiB of rows, 20 MiB now. A backup whose list of tables repeats
+  itself is refused at once instead of keeping the blog busy for 23 seconds.
+
 ## 2026-11-19 · Quire Ink 2.2.23
 
 A video file goes into a post the way a picture does, and the code is open source again, under

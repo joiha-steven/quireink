@@ -1830,6 +1830,7 @@ export type AdminStrings = {
   setupRestoreNeedsKey: string
   setupRestoreWrongKey: string
   setupRestoreBad: string
+  setupRestoreTwoAccounts: string
   setupRestoreFailed: string
   setupRestoreBusy: string
   // The page sends an archive past a size in parts (G4): `{percent}` is 0–100 as it goes up.

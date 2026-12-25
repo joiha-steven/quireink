@@ -27,6 +27,34 @@ describe('discovering the endpoint', () => {
   })
 })
 
+describe('a check that comes back late', () => {
+  const linked = (quote: string) => `<a class="u-quotation-of" href="${SITE}/the-reed-pen">x</a><blockquote class="note-quote"><p>${quote}</p></blockquote>`
+
+  it('writes to the mention it was started for, never to another row that has its id by then', async () => {
+    // A backup loaded while a stranger's source was still answering: their row is gone and the
+    // archive's own mention holds the same id.
+    const id = receiveWebmention('https://slow.example/late', `${SITE}/the-reed-pen`, SITE) as number
+    let answer = (_: Response): void => {}
+    const late = verifyMention(id, () => new Promise<Response>((done) => { answer = done }))
+    db().run(`delete from webmentions`)
+    db().run(`insert into webmentions (id, source, target, status, quote, received_at, verified_at) values (?, ?, ?, 'verified', ?, 1, 1)`,
+      [id, 'https://real.example/kept', `${SITE}/the-reed-pen`, 'the real quote'])
+    answer(page(linked('not what they kept')))
+    expect(await late).toBeNull()
+    expect(listMentions()).toHaveLength(1)
+    expect(listMentions()[0]).toMatchObject({ source: 'https://real.example/kept', status: 'verified', quote: 'the real quote' })
+  })
+
+  it('is nothing when its mention is gone, and does not throw', async () => {
+    const id = receiveWebmention('https://slow.example/late', `${SITE}/the-reed-pen`, SITE) as number
+    let answer = (_: Response): void => {}
+    const late = verifyMention(id, () => new Promise<Response>((done) => { answer = done }))
+    db().run(`delete from webmentions`)
+    answer(page(linked('anything')))
+    expect(await late).toBeNull()
+  })
+})
+
 describe('sending', () => {
   it('posts source and target to the endpoint the target advertises', async () => {
     const calls: { url: string; body?: string }[] = []

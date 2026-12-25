@@ -1508,6 +1508,7 @@ const ja = {
   setupRestoreNeedsKey: 'このバックアップは暗号化されています。鍵ファイルの鍵、またはパスフレーズを入力してください。',
   setupRestoreWrongKey: 'その鍵またはパスフレーズでは、このバックアップを開けません。',
   setupRestoreBad: 'そのファイルは Quire Ink のバックアップではないか、壊れているか途中で切れています。何も残していません。',
+  setupRestoreTwoAccounts: 'そのバックアップには複数のアカウントが入っていますが、ブログのアカウントは一つです。何も残していません。元のブログで `bun run user list` を実行すると一覧が出ます。docs/backups.md の「Starting a new blog from a backup」をご覧ください。',
   setupRestoreFailed: 'バックアップを読み込めませんでした。何も残していません：{why}',
   setupRestoreBusy: 'いま、このブログにバックアップを読み込んでいるところです。',
   setupRestoreSending: 'バックアップを送信中：{percent}%',

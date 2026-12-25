@@ -1508,6 +1508,7 @@ const es = {
   setupRestoreNeedsKey: 'Esta copia está cifrada. Indique la clave de su archivo de clave, o su frase de contraseña.',
   setupRestoreWrongKey: 'Esa clave o frase de contraseña no abre esta copia.',
   setupRestoreBad: 'Ese archivo no es una copia de Quire Ink, o está dañado o cortado. No se guardó nada.',
+  setupRestoreTwoAccounts: 'Esa copia contiene más de una cuenta, y un blog tiene una. No se guardó nada. En el blog antiguo, `bun run user list` las nombra; consulta «Starting a new blog from a backup» en docs/backups.md.',
   setupRestoreFailed: 'No se pudo cargar la copia, y no se guardó nada: {why}',
   setupRestoreBusy: 'Ahora mismo se está cargando una copia en este blog.',
   setupRestoreSending: 'Enviando la copia: {percent} %',

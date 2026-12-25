@@ -1508,6 +1508,7 @@ const zh = {
   setupRestoreNeedsKey: '这个备份已加密。请提供密钥文件里的密钥，或它的口令。',
   setupRestoreWrongKey: '这个密钥或口令打不开这个备份。',
   setupRestoreBad: '这个文件不是 Quire Ink 备份，或已损坏、被截断。什么也没有保留。',
+  setupRestoreTwoAccounts: '这个备份里有不止一个账号，而一个博客只有一个。什么也没有保留。在旧博客上运行 `bun run user list` 可以列出它们；参见 docs/backups.md 中的“Starting a new blog from a backup”。',
   setupRestoreFailed: '无法载入备份，什么也没有保留：{why}',
   setupRestoreBusy: '此刻正有一个备份在载入这个博客。',
   setupRestoreSending: '正在发送备份：{percent}%',

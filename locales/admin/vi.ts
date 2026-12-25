@@ -1508,6 +1508,7 @@ const vi = {
   setupRestoreNeedsKey: 'Bản sao lưu này đã mã hoá. Hãy nhập khoá trong tệp khoá, hoặc cụm mật khẩu của nó.',
   setupRestoreWrongKey: 'Khoá hoặc cụm mật khẩu đó không mở được bản sao lưu này.',
   setupRestoreBad: 'Tệp đó không phải bản sao lưu Quire Ink, hoặc đã hỏng hay bị cắt cụt. Không giữ lại gì.',
+  setupRestoreTwoAccounts: 'Bản sao lưu đó có hơn một tài khoản, mà một blog chỉ có một. Không giữ lại gì. Ở blog cũ, `bun run user list` liệt kê các tài khoản; xem mục “Starting a new blog from a backup” trong docs/backups.md.',
   setupRestoreFailed: 'Không nạp được bản sao lưu, và không giữ lại gì: {why}',
   setupRestoreBusy: 'Đang có một bản sao lưu được nạp vào blog này.',
   setupRestoreSending: 'Đang gửi bản sao lưu: {percent}%',
